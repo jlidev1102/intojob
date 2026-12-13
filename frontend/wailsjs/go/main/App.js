@@ -10,6 +10,10 @@ export function CreateJob(arg1) {
   return window['go']['main']['App']['CreateJob'](arg1);
 }
 
+export function ImportJobFromURL(arg1) {
+  return window['go']['main']['App']['ImportJobFromURL'](arg1);
+}
+
 export function ListJobs(arg1) {
   return window['go']['main']['App']['ListJobs'](arg1);
 }

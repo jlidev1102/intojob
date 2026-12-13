@@ -49,7 +49,7 @@ Tasks 1, 3, 4, 5 have no dependency on each other and can run in parallel. Task 
 - [ ] Review with human: prompt wording and tool schema
 
 ### Phase 3: Import end to end
-- [ ] Task 6: `ImportJobFromURL` bound method
+- [x] Task 6: `ImportJobFromURL` bound method
 - [ ] Task 7: Import button in the New job form
 
 ### Checkpoint C: Feature complete
