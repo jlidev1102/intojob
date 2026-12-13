@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Archive, Plus, Search } from 'lucide-react'
+import { Archive, Plus, Search, X } from 'lucide-react'
 import { ArchiveJob, CreateJob, ListJobs } from '../wailsjs/go/main/App'
 import { job } from '../wailsjs/go/models'
 import { Badge } from '@/components/ui/badge'
@@ -29,6 +29,66 @@ import { cn } from '@/lib/utils'
 
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
+// A skill row in the form; years stays a string so the input can be empty.
+type SkillRow = { name: string; years: string }
+
+function SkillsEditor({
+  skills,
+  onChange,
+}: {
+  skills: SkillRow[]
+  onChange: (skills: SkillRow[]) => void
+}) {
+  const update = (i: number, patch: Partial<SkillRow>) =>
+    onChange(skills.map((s, idx) => (idx === i ? { ...s, ...patch } : s)))
+
+  return (
+    <div className="grid gap-2">
+      <Label>Required skills</Label>
+      {skills.map((s, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <Input
+            aria-label={`Skill ${i + 1} name`}
+            placeholder="Skill or requirement"
+            value={s.name}
+            autoComplete="off"
+            onChange={(e) => update(i, { name: e.target.value })}
+          />
+          <Input
+            aria-label={`Skill ${i + 1} years`}
+            className="w-24 shrink-0"
+            type="number"
+            min={0}
+            max={60}
+            step={1}
+            placeholder="Years"
+            value={s.years}
+            onChange={(e) => update(i, { years: e.target.value })}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={`Remove skill ${i + 1}`}
+            onClick={() => onChange(skills.filter((_, idx) => idx !== i))}
+          >
+            <X />
+          </Button>
+        </div>
+      ))}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="w-fit"
+        onClick={() => onChange([...skills, { name: '', years: '' }])}
+      >
+        <Plus /> Add skill
+      </Button>
+    </div>
+  )
+}
+
 function NewJobForm({
   onOpenChange,
   onCreated,
@@ -39,15 +99,39 @@ function NewJobForm({
   const [title, setTitle] = useState('')
   const [employer, setEmployer] = useState('')
   const [description, setDescription] = useState('')
+  const [salary, setSalary] = useState('')
+  const [skills, setSkills] = useState<SkillRow[]>([])
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    setSaving(true)
     setError('')
+    const skillInputs: job.SkillInput[] = []
+    for (const s of skills) {
+      const years = s.years.trim()
+      if (years !== '' && !Number.isInteger(Number(years))) {
+        setError('Years of experience must be a whole number.')
+        return
+      }
+      skillInputs.push(
+        job.SkillInput.createFrom({
+          name: s.name,
+          yearsExperience: years === '' ? undefined : Number(years),
+        }),
+      )
+    }
+    setSaving(true)
     try {
-      const created = await CreateJob({ title, employer, description })
+      const created = await CreateJob(
+        job.CreateInput.createFrom({
+          title,
+          employer,
+          description,
+          salary,
+          skills: skillInputs,
+        }),
+      )
       onCreated(created)
       onOpenChange(false)
     } catch (err) {
@@ -83,6 +167,17 @@ function NewJobForm({
         />
       </div>
       <div className="grid gap-2">
+        <Label htmlFor="job-salary">Salary</Label>
+        <Input
+          id="job-salary"
+          value={salary}
+          placeholder="e.g. $150k–$180k"
+          autoComplete="off"
+          onChange={(e) => setSalary(e.target.value)}
+        />
+      </div>
+      <SkillsEditor skills={skills} onChange={setSkills} />
+      <div className="grid gap-2">
         <Label htmlFor="job-description">Job description</Label>
         <Textarea
           id="job-description"
@@ -115,7 +210,7 @@ function NewJobDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <NewJobForm onOpenChange={onOpenChange} onCreated={onCreated} />
       </DialogContent>
     </Dialog>
@@ -155,6 +250,27 @@ function JobDetail({ job: j, onArchived }: { job: job.Job; onArchived: (j: job.J
         </div>
       </header>
       {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
+      {j.salary && (
+        <section className="mt-6">
+          <h2 className="text-sm font-medium">Salary</h2>
+          <p className="text-sm">{j.salary}</p>
+        </section>
+      )}
+      {j.skills?.length > 0 && (
+        <section className="mt-6">
+          <h2 className="mb-2 text-sm font-medium">Required skills</h2>
+          <ul className="flex flex-wrap gap-2">
+            {j.skills.map((s) => (
+              <li key={s.id}>
+                <Badge variant="outline">
+                  {s.name}
+                  {s.yearsExperience != null && ` · ${s.yearsExperience} yrs`}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="mt-6 text-sm whitespace-pre-wrap">
         {j.description || <span className="text-muted-foreground">No description.</span>}
       </section>
