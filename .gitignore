@@ -7,3 +7,5 @@ frontend/dist/*
 injob-app
 /app
 /build
+.env.local
+*.env.local
