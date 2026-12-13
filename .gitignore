@@ -1,0 +1,9 @@
+.env
+.DS_Store
+build/bin/
+frontend/node_modules/
+frontend/dist/*
+!frontend/dist/gitkeep
+injob-app
+/app
+/build
