@@ -1,0 +1,24 @@
+Northwind Labs - Senior Backend Engineer
+Remote (US) · Full-time
+
+About Northwind Labs
+Northwind Labs builds logistics software for regional grocers.
+
+The role
+You will design and run the services that route 40,000 deliveries a day.
+
+What you'll need
+- 7+ years of professional software engineering experience
+- 5 years of Go in production
+- 3+ years working with PostgreSQL
+- Experience with REST API design
+- Comfortable on-call for services you own
+
+Nice to have
+- Kubernetes
+- Experience in logistics
+
+Compensation
+Salary range: $150,000 - $180,000 per year, plus equity.
+
+Apply through our careers page.

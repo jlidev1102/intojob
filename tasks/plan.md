@@ -39,9 +39,9 @@ Tasks 1, 3, 4, 5 have no dependency on each other and can run in parallel. Task 
 - [ ] A job created before this change still opens without error
 
 ### Phase 2: Backend building blocks (parallelizable)
-- [ ] Task 3: Config loader for `ANTHROPIC_API_KEY`
-- [ ] Task 4: Page fetcher (URL guard, download, HTML to text)
-- [ ] Task 5: Claude extractor
+- [x] Task 3: Config loader for `ANTHROPIC_API_KEY`
+- [x] Task 4: Page fetcher (URL guard, download, HTML to text)
+- [x] Task 5: Claude extractor
 
 ### Checkpoint B: Building blocks
 - [ ] `go test ./...` passes with no network access and no key
