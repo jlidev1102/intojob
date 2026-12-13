@@ -1,15 +1,18 @@
 package job
 
 import (
+	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 
 	"github.com/injob/app/internal/database"
+	"gorm.io/gorm"
 )
 
 func newService(t *testing.T) *Service {
 	t.Helper()
-	db, err := database.Open(filepath.Join(t.TempDir(), "t.db"), &Job{})
+	db, err := database.Open(filepath.Join(t.TempDir(), "t.db"), &Job{}, &JobSkill{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,5 +67,103 @@ func TestListSearchesEmployer(t *testing.T) {
 	}
 	if got, _ := s.List("%"); len(got) != 1 { // wildcard is literal
 		t.Fatalf("got %+v", got)
+	}
+}
+
+func intp(n int) *int { return &n }
+
+func TestCreateStoresSalaryAndSkills(t *testing.T) {
+	s := newService(t)
+	j, err := s.Create(CreateInput{
+		Title: "Dev", Employer: "Acme", Salary: " $150k ",
+		Skills: []SkillInput{
+			{Name: " Go ", YearsExperience: intp(5)},
+			{Name: "Kubernetes"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j.Salary != "$150k" || len(j.Skills) != 2 {
+		t.Fatalf("unexpected job %+v", j)
+	}
+	if j.Skills[0].Name != "Go" || j.Skills[0].YearsExperience == nil || *j.Skills[0].YearsExperience != 5 {
+		t.Fatalf("unexpected skill %+v", j.Skills[0])
+	}
+	if j.Skills[1].YearsExperience != nil {
+		t.Fatalf("years should be nil, got %v", *j.Skills[1].YearsExperience)
+	}
+}
+
+func TestSkillsAreCleaned(t *testing.T) {
+	s := newService(t)
+	in := []SkillInput{{Name: "  "}, {Name: "Go", YearsExperience: intp(3)}, {Name: "GO", YearsExperience: intp(9)}}
+	for i := 0; i < 40; i++ {
+		in = append(in, SkillInput{Name: fmt.Sprintf("skill-%d", i)})
+	}
+	j, err := s.Create(CreateInput{Title: "Dev", Employer: "Acme", Skills: in})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(j.Skills) != MaxSkills {
+		t.Fatalf("want %d skills, got %d", MaxSkills, len(j.Skills))
+	}
+	if j.Skills[0].Name != "Go" || *j.Skills[0].YearsExperience != 3 { // blank dropped, duplicate: first wins
+		t.Fatalf("unexpected first skill %+v", j.Skills[0])
+	}
+}
+
+func TestSkillYearsRange(t *testing.T) {
+	s := newService(t)
+	for _, y := range []int{-1, 61} {
+		_, err := s.Create(CreateInput{Title: "Dev", Employer: "Acme", Skills: []SkillInput{{Name: "Go", YearsExperience: intp(y)}}})
+		if err != ErrInvalidYears {
+			t.Fatalf("years %d: got %v", y, err)
+		}
+	}
+	for _, y := range []int{0, 60} {
+		if _, err := s.Create(CreateInput{Title: "Dev", Employer: "Acme", Skills: []SkillInput{{Name: "Go", YearsExperience: intp(y)}}}); err != nil {
+			t.Fatalf("years %d: %v", y, err)
+		}
+	}
+}
+
+func TestReadPathsReturnSkills(t *testing.T) {
+	s := newService(t)
+	j, _ := s.Create(CreateInput{Title: "Dev", Employer: "Acme", Skills: []SkillInput{{Name: "Go"}, {Name: "SQL"}}})
+	list, _ := s.List("")
+	if len(list) != 1 || len(list[0].Skills) != 2 || list[0].Skills[0].Name != "Go" {
+		t.Fatalf("list: %+v", list)
+	}
+	got, err := s.Archive(j.ID)
+	if err != nil || len(got.Skills) != 2 {
+		t.Fatalf("archive: %+v, %v", got, err)
+	}
+}
+
+func TestFailedSkillInsertRollsBackJob(t *testing.T) {
+	s := newService(t)
+	boom := errors.New("boom")
+	s.db.Callback().Create().Before("gorm:create").Register("fail-skills", func(tx *gorm.DB) {
+		if tx.Statement.Table == "job_skills" {
+			tx.AddError(boom)
+		}
+	})
+	if _, err := s.Create(CreateInput{Title: "Dev", Employer: "Acme", Skills: []SkillInput{{Name: "Go"}}}); err == nil {
+		t.Fatal("expected error")
+	}
+	var n int64
+	s.db.Model(&Job{}).Count(&n)
+	if n != 0 {
+		t.Fatalf("job was not rolled back, %d rows", n)
+	}
+}
+
+func TestJobWithoutSkillsLists(t *testing.T) {
+	s := newService(t)
+	s.db.Exec("INSERT INTO jobs (title, employer, status) VALUES ('Old', 'Legacy', 'active')")
+	list, err := s.List("")
+	if err != nil || len(list) != 1 || len(list[0].Skills) != 0 || list[0].Salary != "" {
+		t.Fatalf("got %+v, %v", list, err)
 	}
 }

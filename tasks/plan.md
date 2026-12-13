@@ -30,7 +30,7 @@ Tasks 1, 3, 4, 5 have no dependency on each other and can run in parallel. Task 
 ## Task List
 
 ### Phase 1: Persist skills and salary (vertical slice, no network)
-- [ ] Task 1: Job model with skills and salary
+- [x] Task 1: Job model with skills and salary
 - [ ] Task 2: Skills and salary in the form and detail page
 
 ### Checkpoint A: Persistence
