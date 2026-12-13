@@ -58,7 +58,7 @@ Tasks 1, 3, 4, 5 have no dependency on each other and can run in parallel. Task 
 - [ ] `git status` shows no secrets; `git check-ignore .env.local` passes
 
 ### Phase 4: Wrap-up
-- [ ] Task 8: Setup docs and `.env.example`
+- [x] Task 8: Setup docs and `.env.example`
 
 ## Risks and Mitigations
 
