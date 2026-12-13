@@ -1,42 +1,279 @@
-import { useState } from 'react'
-import { Greet } from '../wailsjs/go/main/App'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Archive, Plus, Search } from 'lucide-react'
+import { ArchiveJob, CreateJob, ListJobs } from '../wailsjs/go/main/App'
+import { job } from '../wailsjs/go/models'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import { cn } from '@/lib/utils'
 
-function App() {
-  const [result, setResult] = useState('Please enter your name below 👇')
-  const [name, setName] = useState('')
+const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+function NewJobForm({
+  onOpenChange,
+  onCreated,
+}: {
+  onOpenChange: (open: boolean) => void
+  onCreated: (j: job.Job) => void
+}) {
+  const [title, setTitle] = useState('')
+  const [employer, setEmployer] = useState('')
+  const [description, setDescription] = useState('')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setSaving(true)
+    setError('')
+    try {
+      const created = await CreateJob({ title, employer, description })
+      onCreated(created)
+      onOpenChange(false)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-6">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>injob</CardTitle>
-          <CardDescription>{result}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form
-            className="flex items-end gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              Greet(name).then(setResult)
-            }}
-          >
-            <div className="grid flex-1 gap-2">
-              <Label htmlFor="name">Name</Label>
-              <Input
-                id="name"
-                value={name}
-                autoComplete="off"
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-            <Button type="submit">Greet</Button>
-          </form>
-        </CardContent>
-      </Card>
+    <form className="grid gap-4" onSubmit={submit}>
+      <DialogHeader>
+        <DialogTitle>New job</DialogTitle>
+        <DialogDescription>Add a job you want to track.</DialogDescription>
+      </DialogHeader>
+      <div className="grid gap-2">
+        <Label htmlFor="job-title">Job title</Label>
+        <Input
+          id="job-title"
+          value={title}
+          autoComplete="off"
+          autoFocus
+          onChange={(e) => setTitle(e.target.value)}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="job-employer">Employer</Label>
+        <Input
+          id="job-employer"
+          value={employer}
+          autoComplete="off"
+          onChange={(e) => setEmployer(e.target.value)}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="job-description">Job description</Label>
+        <Textarea
+          id="job-description"
+          className="min-h-40"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+      </div>
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={saving}>
+          Create
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}
+
+function NewJobDialog({
+  open,
+  onOpenChange,
+  onCreated,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onCreated: (j: job.Job) => void
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <NewJobForm onOpenChange={onOpenChange} onCreated={onCreated} />
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function JobDetail({ job: j, onArchived }: { job: job.Job; onArchived: (j: job.Job) => void }) {
+  const [confirming, setConfirming] = useState(false)
+  const [error, setError] = useState('')
+
+  async function archive() {
+    try {
+      onArchived(await ArchiveJob(j.id))
+      setConfirming(false)
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  return (
+    <article className="mx-auto max-w-2xl p-8">
+      <header className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold">{j.title}</h1>
+          <p className="text-muted-foreground">{j.employer}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Created {new Date(j.createdAt).toLocaleString()}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Badge variant={j.status === 'active' ? 'default' : 'secondary'}>{j.status}</Badge>
+          {j.status === 'active' && (
+            <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
+              <Archive /> Archive
+            </Button>
+          )}
+        </div>
+      </header>
+      {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
+      <section className="mt-6 text-sm whitespace-pre-wrap">
+        {j.description || <span className="text-muted-foreground">No description.</span>}
+      </section>
+
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Archive this job?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {j.title} at {j.employer} will be marked inactive.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={archive}>Archive</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </article>
+  )
+}
+
+function App() {
+  const [jobs, setJobs] = useState<job.Job[]>([])
+  const [query, setQuery] = useState('')
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [loadError, setLoadError] = useState('')
+
+  const [reloadKey, setReloadKey] = useState(0)
+
+  // Reload on every keystroke; the query is a cheap local SQLite LIKE.
+  useEffect(() => {
+    let stale = false
+    ListJobs(query).then(
+      (js) => {
+        if (stale) return
+        setJobs(js)
+        setLoadError('')
+      },
+      (err) => !stale && setLoadError(errorMessage(err)),
+    )
+    return () => {
+      stale = true
+    }
+  }, [query, reloadKey])
+
+  const selected = jobs.find((j) => j.id === selectedId) ?? null
+
+  return (
+    <div className="flex h-screen bg-background text-foreground">
+      <aside className="flex w-72 shrink-0 flex-col border-r">
+        <div className="flex items-center gap-2 p-3">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute top-2 left-2 size-4 text-muted-foreground" />
+            <Input
+              className="pl-8"
+              placeholder="Search employer"
+              aria-label="Search employer"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          <Button size="icon" aria-label="New job" onClick={() => setCreating(true)}>
+            <Plus />
+          </Button>
+        </div>
+        <ul className="flex-1 overflow-y-auto px-2 pb-2">
+          {jobs.map((j) => (
+            <li key={j.id}>
+              <button
+                type="button"
+                onClick={() => setSelectedId(j.id)}
+                className={cn(
+                  'w-full rounded-lg px-3 py-2 text-left hover:bg-muted',
+                  j.id === selectedId && 'bg-muted',
+                  j.status === 'inactive' && 'text-muted-foreground',
+                )}
+              >
+                <span className="block truncate text-sm font-medium">{j.employer}</span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {j.title}
+                  {j.status === 'inactive' && ' · inactive'}
+                </span>
+              </button>
+            </li>
+          ))}
+          {loadError && <li className="p-3 text-sm text-destructive">{loadError}</li>}
+          {!loadError && jobs.length === 0 && (
+            <li className="p-3 text-sm text-muted-foreground">
+              {query ? 'No matching employers.' : 'No jobs yet. Click + to add one.'}
+            </li>
+          )}
+        </ul>
+      </aside>
+
+      <main className="flex-1 overflow-y-auto">
+        {selected ? (
+          <JobDetail
+            key={selected.id}
+            job={selected}
+            onArchived={(u) => setJobs((js) => js.map((x) => (x.id === u.id ? u : x)))}
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+            Select a job, or add a new one.
+          </div>
+        )}
+      </main>
+
+      <NewJobDialog
+        open={creating}
+        onOpenChange={setCreating}
+        onCreated={(j) => {
+          setQuery('')
+          setSelectedId(j.id)
+          setReloadKey((k) => k + 1)
+        }}
+      />
     </div>
   )
 }

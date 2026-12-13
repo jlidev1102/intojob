@@ -2,16 +2,17 @@ package main
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/injob/app/internal/database"
+	"github.com/injob/app/internal/job"
 	"gorm.io/gorm"
 )
 
 // App struct
 type App struct {
-	ctx context.Context
-	db  *gorm.DB
+	ctx  context.Context
+	db   *gorm.DB
+	jobs *job.Service
 }
 
 // NewApp creates a new App application struct
@@ -28,16 +29,21 @@ func (a *App) startup(ctx context.Context) {
 	if err != nil {
 		panic(err)
 	}
-	a.db, err = database.Open(path) // pass models here to AutoMigrate
+	a.db, err = database.Open(path, &job.Job{})
 	if err != nil {
 		panic(err)
 	}
+	a.jobs = job.NewService(a.db)
 }
 
-// Greet returns a greeting for the given name
-func (a *App) Greet(name string) string {
-	return fmt.Sprintf("Hello %s, It's show time!", name)
-}
+// CreateJob stores a new active job.
+func (a *App) CreateJob(in job.CreateInput) (job.Job, error) { return a.jobs.Create(in) }
+
+// ListJobs returns jobs whose employer name matches query, newest first.
+func (a *App) ListJobs(query string) ([]job.Job, error) { return a.jobs.List(query) }
+
+// ArchiveJob turns a job from active to inactive.
+func (a *App) ArchiveJob(id uint) (job.Job, error) { return a.jobs.Archive(id) }
 
 // shutdown closes the database cleanly.
 func (a *App) shutdown(ctx context.Context) {
