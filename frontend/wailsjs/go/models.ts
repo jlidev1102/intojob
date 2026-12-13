@@ -55,6 +55,20 @@ export namespace extract {
 
 export namespace job {
 	
+	export class SkillInput {
+	    name: string;
+	    yearsExperience?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SkillInput(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.yearsExperience = source["yearsExperience"];
+	    }
+	}
 	export class CreateInput {
 	    title: string;
 	    employer: string;
@@ -74,7 +88,7 @@ export namespace job {
 	        this.salary = source["salary"];
 	        this.skills = this.convertValues(source["skills"], SkillInput);
 	    }
-
+	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
 		    if (!a) {
 		        return a;
@@ -92,6 +106,22 @@ export namespace job {
 		    }
 		    return a;
 		}
+	}
+	export class JobSkill {
+	    id: number;
+	    name: string;
+	    yearsExperience?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new JobSkill(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.yearsExperience = source["yearsExperience"];
+	    }
 	}
 	export class Job {
 	    id: number;
@@ -138,35 +168,7 @@ export namespace job {
 		    return a;
 		}
 	}
-	export class JobSkill {
-	    id: number;
-	    name: string;
-	    yearsExperience?: number;
 	
-	    static createFrom(source: any = {}) {
-	        return new JobSkill(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.id = source["id"];
-	        this.name = source["name"];
-	        this.yearsExperience = source["yearsExperience"];
-	    }
-	}
-	export class SkillInput {
-	    name: string;
-	    yearsExperience?: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new SkillInput(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.name = source["name"];
-	        this.yearsExperience = source["yearsExperience"];
-	    }
-	}
 
 }
+

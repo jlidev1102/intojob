@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Archive, Plus, Search, X } from 'lucide-react'
-import { ArchiveJob, CreateJob, ListJobs } from '../wailsjs/go/main/App'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Archive, Download, LoaderCircle, Plus, Search, X } from 'lucide-react'
+import { ArchiveJob, CreateJob, ImportJobFromURL, ListJobs } from '../wailsjs/go/main/App'
 import { job } from '../wailsjs/go/models'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -101,8 +101,50 @@ function NewJobForm({
   const [description, setDescription] = useState('')
   const [salary, setSalary] = useState('')
   const [skills, setSkills] = useState<SkillRow[]>([])
+  const [url, setUrl] = useState('')
+  const [importing, setImporting] = useState(false)
+  const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+  // Each import gets a number; a result is applied only if it is still the latest
+  // and the form is still open, so a late answer never fills a stale form.
+  const importId = useRef(0)
+  useEffect(() => {
+    return () => {
+      importId.current = -1
+    }
+  }, [])
+
+  async function importFromUrl() {
+    const id = ++importId.current
+    setImporting(true)
+    setError('')
+    setNotice('')
+    try {
+      const x = await ImportJobFromURL(url.trim())
+      if (importId.current !== id) return
+      // Empty results never erase what the user already typed.
+      if (x.title) setTitle(x.title)
+      if (x.employer) setEmployer(x.employer)
+      if (x.salary) setSalary(x.salary)
+      if (x.skills?.length > 0) {
+        setSkills(
+          x.skills.map((s) => ({ name: s.name, years: s.years == null ? '' : String(s.years) })),
+        )
+      }
+      const found = x.title || x.employer || x.salary || x.skills?.length > 0
+      setNotice(
+        found
+          ? 'Filled in from the page. Check the details, then click Create.'
+          : "Couldn't find any job details on that page. You can fill the form in by hand.",
+      )
+    } catch (err) {
+      if (importId.current !== id) return
+      setError(errorMessage(err))
+    } finally {
+      if (importId.current === id) setImporting(false)
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -148,12 +190,41 @@ function NewJobForm({
         <DialogDescription>Add a job you want to track.</DialogDescription>
       </DialogHeader>
       <div className="grid gap-2">
+        <Label htmlFor="job-url">Import from a job posting URL</Label>
+        <div className="flex gap-2">
+          <Input
+            id="job-url"
+            type="url"
+            value={url}
+            placeholder="https://..."
+            autoComplete="off"
+            onChange={(e) => setUrl(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter here means "import", not "create the job".
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                if (url.trim() && !importing) void importFromUrl()
+              }
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            disabled={importing || url.trim() === ''}
+            onClick={() => void importFromUrl()}
+          >
+            {importing ? <LoaderCircle className="animate-spin" /> : <Download />}
+            {importing ? 'Importing…' : 'Import'}
+          </Button>
+        </div>
+        {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
+      </div>
+      <div className="grid gap-2">
         <Label htmlFor="job-title">Job title</Label>
         <Input
           id="job-title"
           value={title}
           autoComplete="off"
-          autoFocus
           onChange={(e) => setTitle(e.target.value)}
         />
       </div>

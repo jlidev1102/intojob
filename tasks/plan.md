@@ -50,7 +50,7 @@ Tasks 1, 3, 4, 5 have no dependency on each other and can run in parallel. Task 
 
 ### Phase 3: Import end to end
 - [x] Task 6: `ImportJobFromURL` bound method
-- [ ] Task 7: Import button in the New job form
+- [x] Task 7: Import button in the New job form
 
 ### Checkpoint C: Feature complete
 - [ ] Manual acceptance on 3 real postings (clean, no salary, non-job page): criteria 1–6 in the spec
