@@ -15,9 +15,13 @@ make dev    # wails dev (needs the wails CLI: go install github.com/wailsapp/wai
 make build  # production build
 ```
 
+## Interview steps
+
+Each job has an ordered list of interview steps (up to 10), each with a name and optional details. Add them in the **New job** dialog, or on the job's detail page, where you can also tick steps off in any order, edit them, add more and delete them. The detail page shows how many are done. Import fills the list for you when the posting describes its interview process.
+
 ## Import a job from a URL
 
-In the **New job** dialog, paste a job posting URL and click **Import**. The app downloads the page, asks Claude to read it, and pre-fills employer, title, salary and required skills (with years of experience). Review and edit, then click **Create**. Nothing is saved until you do. Anything the posting doesn't state is left blank.
+In the **New job** dialog, paste a job posting URL and click **Import**. The app downloads the page, asks Claude to read it, and pre-fills employer, title, salary, required skills (with years of experience) and, when the posting describes its interview process, the interview steps (a name and every stated detail for each). Review and edit, then click **Create**. Nothing is saved until you do. Anything the posting doesn't state is left blank.
 
 ### Set up the API key
 
@@ -38,4 +42,4 @@ Import calls the Claude API, which is a separate product from a Claude Pro subsc
 
 ### Tests
 
-`go test ./...` runs offline and never calls the API. To run one real call against a saved posting (costs a fraction of a cent): `ANTHROPIC_LIVE=1 go test ./internal/extract -run Live -v`
+`go test ./...` runs offline and never calls the API. To run one real call against a saved posting (costs a fraction of a cent): `ANTHROPIC_LIVE=1 go test ./internal/extract -run Live -v` (this also checks that a posting with an interview-process section returns its steps and one without returns none)

@@ -204,10 +204,16 @@ function NewJobForm({
           x.skills.map((s) => ({ name: s.name, years: s.years == null ? '' : String(s.years) })),
         )
       }
-      const found = x.title || x.employer || x.salary || x.skills?.length > 0
+      const foundSteps = x.steps?.length > 0
+      if (foundSteps) {
+        setSteps(x.steps.slice(0, MAX_STEPS).map((st) => ({ name: st.name, details: st.details })))
+      }
+      const found = x.title || x.employer || x.salary || x.skills?.length > 0 || foundSteps
+      const cut = foundSteps && x.steps.length > MAX_STEPS
       setNotice(
         found
-          ? 'Filled in from the page. Check the details, then click Create.'
+          ? 'Filled in from the page. Check the details, then click Create.' +
+              (cut ? ` Only the first ${MAX_STEPS} interview steps were kept.` : '')
           : "Couldn't find any job details on that page. You can fill the form in by hand.",
       )
     } catch (err) {

@@ -54,7 +54,7 @@ Task 7 has no dependency and can run in parallel with anything. Tasks 3-6 each n
 ### Phase 3: Import
 
 - [x] Task 7: Extract interview steps from a posting (M)
-- [ ] Task 8: Import pre-fills steps, and docs updated (S)
+- [x] Task 8: Import pre-fills steps, and docs updated (S)
 
 ### Checkpoint: Complete
 

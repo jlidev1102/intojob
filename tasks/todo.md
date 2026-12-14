@@ -88,7 +88,7 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 **Verification:**
 - [x] `go test ./internal/job/... -run Step -v`
 - [x] Go checks, bindings regenerated, FE checks pass
-- [ ] Manual: tick steps 3 then 1, progress reads "2 of N done", restart, state kept
+- [x] Manual: tick steps 3 then 1, progress reads "2 of N done", restart, state kept
 
 **Dependencies:** Task 2
 
@@ -114,7 +114,7 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 **Verification:**
 - [x] `go test ./internal/job/... -run AddStep -v`
 - [x] Go checks, bindings regenerated, FE checks pass
-- [ ] Manual: add to a job with 0 steps and to one with 3; order and persistence are right
+- [x] Manual: add to a job with 0 steps and to one with 3; order and persistence are right
 
 **Dependencies:** Task 2
 
@@ -139,7 +139,7 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 **Verification:**
 - [x] `go test ./internal/job/... -run UpdateStep -v`
 - [x] Go checks, bindings regenerated, FE checks pass
-- [ ] Manual: edit a ticked step; it stays ticked and in place
+- [x] Manual: edit a ticked step; it stays ticked and in place
 
 **Dependencies:** Task 2
 
@@ -165,7 +165,7 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 **Verification:**
 - [x] `go test ./internal/job/... -run DeleteStep -v`
 - [x] Go checks, bindings regenerated, FE checks pass
-- [ ] Manual: delete the middle of 3 steps, then add one; the order is 1, 3, new
+- [x] Manual: delete the middle of 3 steps, then add one; the order is 1, 3, new
 
 **Dependencies:** Task 2
 
@@ -179,9 +179,9 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 ---
 
 ### Checkpoint: Tracking
-- [ ] All Go and FE checks pass
-- [ ] Full manual pass: create with steps, tick, add, edit, delete, restart
-- [ ] Review with human before continuing
+- [x] All Go and FE checks pass
+- [x] Full manual pass: create with steps, tick, add, edit, delete, restart
+- [x] Review with human before continuing
 
 ---
 
@@ -192,17 +192,17 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 **Description:** Add `steps` to the extraction tool schema, prompt and parser so URL import returns one step per stage found in a posting's interview-process section, each with `name` and `details` (every stated detail). No section means no steps. Only `internal/extract` changes.
 
 **Acceptance criteria:**
-- [ ] `Extracted.Steps []ExtractedStep{Name, Details}` is returned (empty slice, not nil, when none)
-- [ ] The tool schema includes `steps`; `max_tokens` is raised enough for long details; the request-shape test is updated
-- [ ] The prompt says: steps only from a section describing the interview or hiring process; keep the posting's order; `details` holds everything stated about the step; return none if the posting has none; never invent
-- [ ] Parsing trims name and details; entries with a blank name are dropped
-- [ ] A fixture posting with a process section and one without are covered by offline parser tests; a long-details reply parses
-- [ ] An opt-in live test (`ANTHROPIC_LIVE=1`) checks a posting with a process section returns steps and one without returns none
+- [x] `Extracted.Steps []ExtractedStep{Name, Details}` is returned (empty slice, not nil, when none)
+- [x] The tool schema includes `steps`; `max_tokens` is raised enough for long details; the request-shape test is updated
+- [x] The prompt says: steps only from a section describing the interview or hiring process; keep the posting's order; `details` holds everything stated about the step; return none if the posting has none; never invent
+- [x] Parsing trims name and details; entries with a blank name are dropped
+- [x] A fixture posting with a process section and one without are covered by offline parser tests; a long-details reply parses
+- [x] An opt-in live test (`ANTHROPIC_LIVE=1`) checks a posting with a process section returns steps and one without returns none
 
 **Verification:**
-- [ ] `go test ./internal/extract/... -v`
-- [ ] Go: `go test ./... && go vet ./...`
-- [ ] Live: `ANTHROPIC_LIVE=1 go test ./internal/extract -run Live -v`; read the output and confirm details are complete and nothing is invented
+- [x] `go test ./internal/extract/... -v`
+- [x] Go: `go test ./... && go vet ./...`
+- [x] Live: `ANTHROPIC_LIVE=1 go test ./internal/extract -run Live -v`; read the output and confirm details are complete and nothing is invented
 
 **Dependencies:** None (can run first)
 
@@ -219,15 +219,15 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 **Description:** The Import button also fills the steps list in the form. As with skills, extracted steps replace the list only when non-empty, so typed steps survive an import that finds none. README documents the feature.
 
 **Acceptance criteria:**
-- [ ] After Import, the form's steps list shows the extracted steps (name and details) in order, editable
-- [ ] An import that finds no steps leaves existing typed steps alone
-- [ ] More than 10 extracted steps are cut to 10 without an error
-- [ ] The "nothing found" notice counts steps as found data
-- [ ] README mentions interview steps and the live test
-- [ ] No job is saved until Create
+- [x] After Import, the form's steps list shows the extracted steps (name and details) in order, editable
+- [x] An import that finds no steps leaves existing typed steps alone
+- [x] More than 10 extracted steps are cut to 10 without an error
+- [x] The "nothing found" notice counts steps as found data
+- [x] README mentions interview steps and the live test
+- [x] No job is saved until Create
 
 **Verification:**
-- [ ] Bindings regenerated; FE checks; Go checks
+- [x] Bindings regenerated; FE checks; Go checks
 - [ ] Manual (`make dev`, real key): import a posting with an interview section, edit, save, and the detail page shows the steps; import one without, and no steps appear
 
 **Dependencies:** Tasks 2 and 7
