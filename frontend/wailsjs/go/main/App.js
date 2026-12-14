@@ -17,3 +17,7 @@ export function ImportJobFromURL(arg1) {
 export function ListJobs(arg1) {
   return window['go']['main']['App']['ListJobs'](arg1);
 }
+
+export function SetInterviewStepDone(arg1, arg2) {
+  return window['go']['main']['App']['SetInterviewStepDone'](arg1, arg2);
+}

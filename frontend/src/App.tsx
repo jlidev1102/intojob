@@ -1,9 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Archive, Download, LoaderCircle, Plus, Search, X } from 'lucide-react'
-import { ArchiveJob, CreateJob, ImportJobFromURL, ListJobs } from '../wailsjs/go/main/App'
+import {
+  ArchiveJob,
+  CreateJob,
+  ImportJobFromURL,
+  ListJobs,
+  SetInterviewStepDone,
+} from '../wailsjs/go/main/App'
 import { job } from '../wailsjs/go/models'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -352,14 +359,23 @@ function NewJobDialog({
   )
 }
 
-function JobDetail({ job: j, onArchived }: { job: job.Job; onArchived: (j: job.Job) => void }) {
+function JobDetail({ job: j, onUpdated }: { job: job.Job; onUpdated: (j: job.Job) => void }) {
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState('')
 
   async function archive() {
     try {
-      onArchived(await ArchiveJob(j.id))
+      onUpdated(await ArchiveJob(j.id))
       setConfirming(false)
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+
+  async function setStepDone(stepId: number, done: boolean) {
+    setError('')
+    try {
+      onUpdated(await SetInterviewStepDone(stepId, done))
     } catch (err) {
       setError(errorMessage(err))
     }
@@ -408,18 +424,36 @@ function JobDetail({ job: j, onArchived }: { job: job.Job; onArchived: (j: job.J
       )}
       {j.interviewSteps?.length > 0 && (
         <section className="mt-6">
-          <h2 className="mb-2 text-sm font-medium">Interview steps</h2>
+          <h2 className="mb-2 text-sm font-medium">
+            Interview steps{' '}
+            <span className="font-normal text-muted-foreground">
+              · {j.interviewSteps.filter((st) => st.done).length} of {j.interviewSteps.length} done
+            </span>
+          </h2>
           <ol className="grid gap-2">
             {j.interviewSteps.map((st, i) => (
-              <li key={st.id} className="rounded-md border p-3">
-                <p className="text-sm font-medium">
-                  {i + 1}. {st.name}
-                </p>
-                {st.details && (
-                  <p className="mt-1 text-sm whitespace-pre-wrap text-muted-foreground">
-                    {st.details}
+              <li key={st.id} className="flex items-start gap-3 rounded-md border p-3">
+                <Checkbox
+                  className="mt-0.5"
+                  aria-label={`Mark step ${i + 1} done`}
+                  checked={st.done}
+                  onCheckedChange={(checked) => void setStepDone(st.id, checked)}
+                />
+                <div className="min-w-0">
+                  <p
+                    className={cn(
+                      'text-sm font-medium',
+                      st.done && 'text-muted-foreground line-through',
+                    )}
+                  >
+                    {i + 1}. {st.name}
                   </p>
-                )}
+                  {st.details && (
+                    <p className="mt-1 text-sm whitespace-pre-wrap text-muted-foreground">
+                      {st.details}
+                    </p>
+                  )}
+                </div>
               </li>
             ))}
           </ol>
@@ -526,7 +560,7 @@ function App() {
           <JobDetail
             key={selected.id}
             job={selected}
-            onArchived={(u) => setJobs((js) => js.map((x) => (x.id === u.id ? u : x)))}
+            onUpdated={(u) => setJobs((js) => js.map((x) => (x.id === u.id ? u : x)))}
           />
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-muted-foreground">

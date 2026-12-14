@@ -80,14 +80,14 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 **Description:** The user ticks a step done or not done on the detail page, in any order. The page shows "N of M done" for the job. The list page is unchanged.
 
 **Acceptance criteria:**
-- [ ] `Service.SetStepDone(stepID, done)` updates one step and returns the updated job; unknown id returns `ErrNotFound`
-- [ ] `App.SetInterviewStepDone(stepID, done)` is bound
-- [ ] Each detail-page step has a shadcn Checkbox; ticking persists and updates progress; steps can be ticked in any order
-- [ ] The progress text shows only when the job has steps; the job list shows no progress
+- [x] `Service.SetStepDone(stepID, done)` updates one step and returns the updated job; unknown id returns `ErrNotFound`
+- [x] `App.SetInterviewStepDone(stepID, done)` is bound
+- [x] Each detail-page step has a shadcn Checkbox; ticking persists and updates progress; steps can be ticked in any order
+- [x] The progress text shows only when the job has steps; the job list shows no progress
 
 **Verification:**
-- [ ] `go test ./internal/job/... -run Step -v`
-- [ ] Go checks, bindings regenerated, FE checks pass
+- [x] `go test ./internal/job/... -run Step -v`
+- [x] Go checks, bindings regenerated, FE checks pass
 - [ ] Manual: tick steps 3 then 1, progress reads "2 of N done", restart, state kept
 
 **Dependencies:** Task 2
