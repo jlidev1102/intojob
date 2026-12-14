@@ -1,85 +1,76 @@
-# Implementation Plan: Job URL Import
+# Implementation Plan: Interview Steps
 
-Source of truth: [`SPEC.md`](../SPEC.md). This plan only orders the work; behaviour and limits are defined there.
+Source of truth: the "Interview Steps" section of [`SPEC.md`](../SPEC.md) and [`docs/intent/interview-steps.md`](../docs/intent/interview-steps.md). This plan only orders the work; behaviour and limits are defined there.
+
+The earlier URL-import plan is kept as [`url-import-plan.md`](url-import-plan.md) and [`url-import-todo.md`](url-import-todo.md).
 
 ## Overview
 
-Add a URL import to the New job dialog. The Go backend downloads the page, converts it to text, asks Claude Haiku for structured fields, and returns them to pre-fill the form. The user edits and saves. Skills (with per-skill years) are stored in a new one-to-many `job_skills` table; salary is a column on `jobs`.
+Each job gets an ordered list of interview steps (name, details, done). The user can type steps in the New job form, tick them off on the detail page, and add, edit and delete them there. URL import also extracts steps from a posting's interview-process section, with every stated detail.
 
 ## Architecture Decisions
 
-- **Persistence before import.** Skills and salary are saved and shown first (Tasks 1–2), so the data model is proven with manual entry before any network or LLM code exists.
-- **Three small backend packages** (`config`, `fetch`, `extract`) with no dependency on each other. They are wired together only in `app.go`, so they can be built and tested in parallel.
-- **Interfaces at the seams** (`Fetcher`, `Extractor`) so `App.ImportJobFromURL` is tested with fakes. Real network and real API calls never run in `go test ./...`.
-- **Plain `net/http`** for the Claude API; **forced tool use** for structured output. No new module dependencies; `golang.org/x/net/html` is already in `go.sum`, we only promote it to a direct import.
-- **SSRF guard in the dialer**, not only on the input URL. Checking the resolved IP at connect time also covers redirects and DNS tricks.
-- **Vertical slices where possible.** Task 1+2 is a full feature (store and show skills by hand). Task 6+7 is the second (import end to end).
+- **Same pattern as skills.** A new `interview_steps` table, one job to many steps, preloaded in `List`/`Archive`, cleaned in `Create`, migrated in `app.go`. No new packages and no new dependencies.
+- **Manual first, import last.** Tasks 1-6 deliver the whole feature by hand, so the data model and UI are proven before any LLM work. Import (Tasks 7-8) only pre-fills what already exists.
+- **Step edits are service methods returning the updated `Job`**, exposed as thin `App` methods. The frontend replaces the job in state with the result, as `ArchiveJob` already does.
+- **Position is an integer set by the service.** `Create` assigns 0..n-1 in form order, `Add` uses `max(position)+1`, reads order by position. Delete leaves gaps, which is harmless.
+- **Done checkbox uses shadcn's Checkbox**, built on `@base-ui/react`, which is already a dependency. Adding the component file is not a new dependency.
+- **Extraction is independent of persistence.** Task 7 touches only `internal/extract`, so it can start at any time. It is the main risk (an LLM must find a loosely-defined section and keep every detail), so run its live check early.
+- **Step ops are scoped to the job.** The service verifies a step belongs to the given job where the job id is known, so a stale id cannot change another job.
 
 ## Dependency Graph
 
 ```
-Task 1  job model: skills + salary ──► Task 2  form + detail UI (manual entry)
-                                              │
-Task 3  config ─┐                             │
-Task 4  fetch ──┼─► Task 6  ImportJobFromURL ─┴─► Task 7  Import button in form ─► Task 8  polish
-Task 5  extract ┘
+Task 1  model + Create (backend) ──► Task 2  form editor + detail list (manual entry)
+                                          │
+                                          ├─► Task 3  tick done + progress
+                                          ├─► Task 4  add step on detail page
+                                          ├─► Task 5  edit step
+                                          └─► Task 6  delete step
+Task 7  extraction (steps in tool schema + prompt) ──┐
+Task 2 (form editor) ────────────────────────────────┴─► Task 8  Import pre-fills steps + docs
 ```
 
-Tasks 1, 3, 4, 5 have no dependency on each other and can run in parallel. Task 2 needs 1. Task 6 needs 3, 4, 5. Task 7 needs 2 and 6.
+Task 7 has no dependency and can run in parallel with anything. Tasks 3-6 each need Task 2 but not each other (they share `JobDetail` in `App.tsx`, so do them one at a time to avoid merge conflicts).
 
 ## Task List
 
-### Phase 1: Persist skills and salary (vertical slice, no network)
-- [x] Task 1: Job model with skills and salary
-- [x] Task 2: Skills and salary in the form and detail page
+### Phase 1: Manual entry
 
-### Checkpoint A: Persistence
-- [ ] `go test ./...` and `go vet ./...` pass; `tsc --noEmit` and `npm run lint` clean
-- [ ] In `make dev`: create a job with 2 skills (one without years) and a salary; restart the app; it is all still there
-- [ ] A job created before this change still opens without error
+- [ ] Task 1: Job stores interview steps (M)
+- [ ] Task 2: Enter steps in the form and see them on the detail page (M)
 
-### Phase 2: Backend building blocks (parallelizable)
-- [x] Task 3: Config loader for `ANTHROPIC_API_KEY`
-- [x] Task 4: Page fetcher (URL guard, download, HTML to text)
-- [x] Task 5: Claude extractor
+### Checkpoint: Manual entry
 
-### Checkpoint B: Building blocks
-- [ ] `go test ./...` passes with no network access and no key
-- [ ] `ANTHROPIC_LIVE=1 go test ./internal/extract -run Live -v` returns sensible fields for the fixture posting
-- [ ] Review with human: prompt wording and tool schema
+### Phase 2: Tracking
 
-### Phase 3: Import end to end
-- [x] Task 6: `ImportJobFromURL` bound method
-- [x] Task 7: Import button in the New job form
+- [ ] Task 3: Tick steps done and see progress (M)
+- [ ] Task 4: Add a step on the detail page (S)
+- [ ] Task 5: Edit a step on the detail page (S)
+- [ ] Task 6: Delete a step on the detail page (S)
 
-### Checkpoint C: Feature complete
-- [ ] Manual acceptance on 3 real postings (clean, no salary, non-job page): criteria 1–6 in the spec
-- [ ] Failure paths each show a readable inline message (bad URL, offline, key missing)
-- [ ] `git status` shows no secrets; `git check-ignore .env.local` passes
+### Checkpoint: Tracking
 
-### Phase 4: Wrap-up
-- [x] Task 8: Setup docs and `.env.example`
+### Phase 3: Import
+
+- [ ] Task 7: Extract interview steps from a posting (M)
+- [ ] Task 8: Import pre-fills steps, and docs updated (S)
+
+### Checkpoint: Complete
+
+Details for each task are in [`todo.md`](todo.md).
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Uncommitted work already in the tree (`app.go`, `App.tsx`, `wailsjs/*`, `internal/job/`) overlaps the files this plan edits | Med | Ask the user whether to commit the existing work first so each task's diff stays reviewable. See Open Questions. |
-| Many job sites (LinkedIn, Indeed) block bots or render with JavaScript | High | Out of scope by agreement. Show a clear message ("page has no readable job text"), and test that case explicitly. |
-| Model returns wrong or invented values | Med | Forced tool schema, "only what is stated" prompt, user reviews before saving, empty beats guessed. |
-| Prompt injection in page text | Low | Page text is delimited and declared untrusted. Model output can only fill five reviewable fields. |
-| SSRF via redirect or DNS rebinding | Med | Validate the resolved IP inside a custom `DialContext`; cap redirects; test with `httptest` on loopback. |
-| `wailsjs` bindings go stale after changing Go types | Low | Regenerate in every task that changes bound types (`wails generate module`); `tsc` catches drift. |
-| GORM `Preload` forgotten on one query path | Low | Test asserts skills are present from `Create`, `List`, and `Archive`. |
-| No frontend test runner | Low | Accepted. Typecheck, lint, and the manual checks at the checkpoints. |
+| The model invents steps or drops details | High | Prompt says "only from a section describing the process; include every stated detail; none if absent". Add a fixture with no process section and assert empty. Run the opt-in live test on 2-3 real postings before Task 8. |
+| `max_tokens` (1500) truncates the tool call when details are long | Medium | Raise it in Task 7; test that a long-details reply still parses. |
+| Regenerated `wailsjs` bindings drift or are forgotten | Medium | Each task that adds a bound method or type runs `wails generate module` and commits `frontend/wailsjs/`. |
+| Detail-page edits clash because Tasks 3-6 all touch `JobDetail` | Low | Do them in order, one commit each. |
+| Step op on a stale id changes the wrong row | Low | Service checks the step exists (and belongs to the job); unknown id returns `ErrNotFound`. |
+| Existing local databases lack the new table | Low | `AutoMigrate` creates it; Task 1 test opens a pre-feature job and lists it. |
 
 ## Open Questions
 
-- Commit the existing uncommitted work (job CRUD, shadcn components) before Task 1 starts? Recommended: yes, as one commit, so this feature's commits are clean.
-
-## Verification Commands (used throughout)
-
-```
-go test ./... && go vet ./... && gofmt -l .
-cd frontend && npx tsc --noEmit && npm run lint && npm run format:check
-```
+- None blocking. Confirm the step cap is 10 (already set in the spec).

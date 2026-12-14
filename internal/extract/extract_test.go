@@ -69,7 +69,7 @@ func TestRequestShape(t *testing.T) {
 	if err := json.Unmarshal(*raw, &body); err != nil {
 		t.Fatal(err)
 	}
-	if body.Model != "claude-haiku-5-5" || body.MaxTokens <= 0 || body.MaxTokens > 2000 {
+	if body.Model != "claude-haiku-5-5" || body.MaxTokens <= 0 || body.MaxTokens > 4000 {
 		t.Fatalf("model/max_tokens: %s %d", body.Model, body.MaxTokens)
 	}
 	if body.ToolChoice["type"] != "tool" || body.ToolChoice["name"] != "record_job" {
@@ -78,12 +78,12 @@ func TestRequestShape(t *testing.T) {
 	if len(body.Tools) != 1 || body.Tools[0].Name != "record_job" {
 		t.Fatalf("tools: %+v", body.Tools)
 	}
-	for _, f := range []string{"employer", "title", "salary", "skills"} {
+	for _, f := range []string{"employer", "title", "salary", "skills", "steps"} {
 		if _, ok := body.Tools[0].InputSchema.Properties[f]; !ok {
 			t.Errorf("schema missing %q", f)
 		}
 	}
-	for _, want := range []string{"untrusted", "never guess", "REQUIRED", "short summary", "Professional experience", "Tech Stack", "technical skills", "soft skills"} {
+	for _, want := range []string{"untrusted", "never guess", "REQUIRED", "short summary", "Professional experience", "Tech Stack", "technical skills", "soft skills", "interview", "every detail"} {
 		if !strings.Contains(body.System, want) {
 			t.Errorf("system prompt should mention %q", want)
 		}
@@ -121,6 +121,44 @@ func TestMissingFieldsStayEmpty(t *testing.T) {
 	}
 	if got.Skills == nil {
 		t.Fatal("skills should be an empty slice, not nil")
+	}
+	if got.Steps == nil || len(got.Steps) != 0 {
+		t.Fatalf("steps should be an empty slice, not nil: %#v", got.Steps)
+	}
+}
+
+func TestParsesSteps(t *testing.T) {
+	c, _, _ := fakeAPI(t, 200, toolReply(`{"steps":[
+{"name":" Recruiter intro ","details":" 30 minutes by phone "},
+{"name":"Onsite","details":"Coding exercise; systems design; values with the Head of Engineering"},
+{"name":"   ","details":"orphan details"},
+{"name":"Offer"}]}`))
+	got, err := c.Job(context.Background(), "page")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []ExtractedStep{
+		{Name: "Recruiter intro", Details: "30 minutes by phone"},
+		{Name: "Onsite", Details: "Coding exercise; systems design; values with the Head of Engineering"},
+		{Name: "Offer", Details: ""},
+	}
+	if len(got.Steps) != len(want) {
+		t.Fatalf("steps %+v", got.Steps)
+	}
+	for i := range want {
+		if got.Steps[i] != want[i] {
+			t.Errorf("step %d = %+v, want %+v", i, got.Steps[i], want[i])
+		}
+	}
+}
+
+func TestLongStepDetailsSurvive(t *testing.T) {
+	long := strings.Repeat("details ", 400)
+	body, _ := json.Marshal(map[string]any{"steps": []map[string]string{{"name": "Onsite", "details": long}}})
+	c, _, _ := fakeAPI(t, 200, toolReply(string(body)))
+	got, err := c.Job(context.Background(), "page")
+	if err != nil || len(got.Steps) != 1 || got.Steps[0].Details != strings.TrimSpace(long) {
+		t.Fatalf("got %+v, %v", got.Steps, err)
 	}
 }
 
@@ -280,5 +318,64 @@ func TestLive(t *testing.T) {
 	}
 	if !general {
 		t.Error("expected the 7+ years general requirement as its own summarized skill")
+	}
+}
+
+// TestLiveInterviewProcess checks that a posting with an interview-process
+// section yields its steps with their details, and one without yields none.
+func TestLiveInterviewProcess(t *testing.T) {
+	if os.Getenv("ANTHROPIC_LIVE") != "1" {
+		t.Skip("set ANTHROPIC_LIVE=1 to call the real Claude API")
+	}
+	key, err := config.APIKey("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := New(key)
+
+	page, err := os.ReadFile("testdata/process.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.Job(context.Background(), string(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pretty, _ := json.MarshalIndent(got.Steps, "", "  ")
+	t.Logf("steps:\n%s", pretty)
+	if len(got.Steps) < 4 {
+		t.Fatalf("expected at least 4 steps, got %d", len(got.Steps))
+	}
+	all := strings.ToLower(func() string {
+		var b strings.Builder
+		for _, s := range got.Steps {
+			b.WriteString(s.Name + " " + s.Details + "\n")
+		}
+		return b.String()
+	}())
+	for _, want := range []string{"recruiter", "pair", "hiring manager", "onsite", "coding", "systems design", "head of engineering", "pm"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("steps lose the detail %q", want)
+		}
+	}
+	for _, s := range got.Steps {
+		if strings.EqualFold(strings.Trim(s.Details, ". "), strings.Trim(s.Name, ". ")) {
+			t.Errorf("details only repeat the name: %+v", s)
+		}
+		if strings.Contains(strings.ToLower(s.Name), "ai") && strings.Contains(strings.ToLower(s.Name), "review") {
+			t.Errorf("the AI-tool disclosure is not an interview step: %q", s.Name)
+		}
+	}
+
+	page, err = os.ReadFile("testdata/posting.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = c.Job(context.Background(), string(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Steps) != 0 {
+		t.Errorf("posting without a process section returned steps: %+v", got.Steps)
 	}
 }

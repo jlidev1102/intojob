@@ -21,7 +21,7 @@ const (
 	defaultBaseURL = "https://api.anthropic.com"
 	apiVersion     = "2023-06-01"
 	toolName       = "record_job"
-	maxTokens      = 1500
+	maxTokens      = 3000
 	maxYears       = 60
 	timeout        = 30 * time.Second
 	maxReply       = 1 << 20
@@ -36,6 +36,14 @@ type Extracted struct {
 	Title    string           `json:"title"`
 	Skills   []ExtractedSkill `json:"skills"`
 	Salary   string           `json:"salary"`
+	Steps    []ExtractedStep  `json:"steps"`
+}
+
+// ExtractedStep is one stage of the interview process. Details holds everything
+// the page states about it and is empty when the page says nothing more.
+type ExtractedStep struct {
+	Name    string `json:"name"`
+	Details string `json:"details"`
 }
 
 // ExtractedSkill is one requirement. Years is nil when the page states none.
@@ -74,7 +82,8 @@ Rules:
 - salary: the pay exactly as written, for example "$150,000 - $180,000 per year". Empty if no pay is stated.
 - skills: the REQUIRED technical skills and qualifications only: programming languages, frameworks, libraries, databases, cloud and infrastructure, tools, platforms, protocols, and technical domains or practices (for example "API design", "data modeling"). Leave out soft skills and personal traits (communication, collaboration, curiosity, work ethic, reliability, problem solving, leadership), duties, on-call or schedule expectations, degrees, and anything marked nice to have, preferred, or a bonus. Each skill has a short name, normally one to four words, and years: the years of experience required for that skill, or null if none is stated. For a range such as "3-5 years", use the minimum.
 - A section titled "Tech Stack", "Technologies", "Our stack", "Tools" or similar lists the technologies the position uses. Treat every item in it as a required skill, one skill per technology (years null unless stated), unless the section says they are optional or nice to have. Read such a section in full, including every item in lists and groups, and do not drop items to keep the list short.
-- A general requirement such as "7+ years of professional software engineering experience", which is not tied to one specific skill, becomes its own skill. Its name is a short summary of the kind of experience asked for, at most 60 characters and never a full sentence (for example "Professional software engineering"), and years is the number stated. Never use a generic label like "Professional experience" or "Experience".`
+- A general requirement such as "7+ years of professional software engineering experience", which is not tied to one specific skill, becomes its own skill. Its name is a short summary of the kind of experience asked for, at most 60 characters and never a full sentence (for example "Professional software engineering"), and years is the number stated. Never use a generic label like "Professional experience" or "Experience".
+- steps: the stages of the interview process, only when the page has a section that describes it (for example "Interview process", "Our hiring process", "What to expect"), in the order the page gives them. Each step has a short name (for example "Recruiter intro") and details: include every detail the page states about that step, such as its length, format, who you meet, and what is covered. Never repeat the name or restate the stage title as its details: if the page says nothing beyond the name, details is an empty string. If a stage is made up of parts (for example an onsite with several exercises), keep it as one step and put every part in its details. Do not make steps out of benefits, company values, or a notice about how applications are reviewed or about tools used in hiring. If the page does not describe the interview process, return an empty list. Never invent steps or details.`
 
 var tool = map[string]any{
 	"name":        toolName,
@@ -85,6 +94,18 @@ var tool = map[string]any{
 			"employer": map[string]any{"type": "string", "description": "Hiring company name; empty if not stated."},
 			"title":    map[string]any{"type": "string", "description": "Job title; empty if not stated."},
 			"salary":   map[string]any{"type": "string", "description": "Pay as written; empty if not stated."},
+			"steps": map[string]any{
+				"type":        "array",
+				"description": "Interview stages in the order the page gives them; empty if the page does not describe the process.",
+				"items": map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"name":    map[string]any{"type": "string", "description": "Short name of the stage."},
+						"details": map[string]any{"type": "string", "description": "Every detail the page states about this stage; empty if none."},
+					},
+					"required": []string{"name", "details"},
+				},
+			},
 			"skills": map[string]any{
 				"type":        "array",
 				"description": "Required skills and requirements only.",
@@ -98,7 +119,7 @@ var tool = map[string]any{
 				},
 			},
 		},
-		"required": []string{"employer", "title", "salary", "skills"},
+		"required": []string{"employer", "title", "salary", "skills", "steps"},
 	},
 }
 
@@ -195,6 +216,7 @@ func parse(body []byte) (Extracted, error) {
 				Name  string   `json:"name"`
 				Years *float64 `json:"years"`
 			} `json:"skills"`
+			Steps []ExtractedStep `json:"steps"`
 		}
 		if err := json.Unmarshal(block.Input, &in); err != nil {
 			return Extracted{}, ErrUnreadable
@@ -204,6 +226,14 @@ func parse(body []byte) (Extracted, error) {
 			Title:    strings.TrimSpace(in.Title),
 			Salary:   strings.TrimSpace(in.Salary),
 			Skills:   []ExtractedSkill{},
+			Steps:    []ExtractedStep{},
+		}
+		for _, st := range in.Steps {
+			name := strings.TrimSpace(st.Name)
+			if name == "" {
+				continue
+			}
+			out.Steps = append(out.Steps, ExtractedStep{Name: name, Details: strings.TrimSpace(st.Details)})
 		}
 		for _, s := range in.Skills {
 			sk := ExtractedSkill{Name: strings.TrimSpace(s.Name)}

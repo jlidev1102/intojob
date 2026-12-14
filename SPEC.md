@@ -203,3 +203,95 @@ Raw HTML storage · login-walled or JavaScript-rendered pages that carry no embe
 
 **Still to confirm**
 - Nothing open. Ready for your approval of the spec.
+
+---
+
+# Spec: Interview Steps
+
+Source of truth for intent: `docs/intent/interview-steps.md` (confirmed with the user).
+
+## Objective
+
+Each job has an ordered list of interview steps used to track how far along the interview is. When the posting describes its interview process, URL import extracts the steps. When it does not, the user types them. Steps can be changed after the job is created.
+
+**User:** the single user of this local Wails desktop app.
+**Why:** to see at a glance which interview stage each application has reached.
+
+### Acceptance criteria
+
+1. Extraction returns one step per stage from any posting section that describes the interview process. Each step has a short `name` and `details`. `details` holds everything the posting states about that step (duration, people, format, topics); it is empty if nothing more is stated. A posting with no such section returns no steps. The model must not invent steps.
+2. The New job form shows steps as an editable list (name, details, add, remove), pre-filled by Import. Typing steps by hand works with or without Import. Extracted steps overwrite the list only when non-empty, as for skills.
+3. Create saves the job and its steps in one transaction. Steps keep the order shown in the form.
+4. The job detail page lists the steps in order, each with a done checkbox. Steps can be ticked in any order.
+5. On the detail page the user can add a step (appended at the end), edit a step's name and details, and delete a step.
+6. Progress ("N of M done") appears on the detail page only. The job list is unchanged.
+7. Existing jobs with no steps keep working.
+
+## Data Contract
+
+```go
+// internal/extract
+type ExtractedStep struct {
+    Name    string `json:"name"`
+    Details string `json:"details"`
+}
+// Extracted gains: Steps []ExtractedStep `json:"steps"`
+
+// internal/job
+type Job struct {
+    // ...existing fields...
+    InterviewSteps []InterviewStep `json:"interviewSteps" gorm:"constraint:OnDelete:CASCADE"`
+}
+
+type InterviewStep struct {
+    ID       uint   `json:"id" gorm:"primaryKey"`
+    JobID    uint   `json:"-" gorm:"not null;index"`
+    Position int    `json:"position" gorm:"not null"`
+    Name     string `json:"name" gorm:"not null"`
+    Details  string `json:"details"`
+    Done     bool   `json:"done" gorm:"not null;default:false"`
+}
+
+type StepInput struct {
+    Name    string `json:"name"`
+    Details string `json:"details"`
+}
+// CreateInput gains: InterviewSteps []StepInput
+```
+
+- Separate table `interview_steps`, one job to many steps. Migrate `&job.InterviewStep{}` next to `JobSkill`.
+- `Create` trims names, drops blank names, keeps order, and caps at 10 steps per job. Details are trimmed. There is no duplicate removal (two rounds can share a name).
+- `List` and `Archive` preload steps ordered by `position`.
+- New bound methods on `App` (names indicative): `AddInterviewStep(jobID uint, in StepInput)`, `UpdateInterviewStep(stepID uint, in StepInput)`, `SetInterviewStepDone(stepID uint, done bool)`, `DeleteInterviewStep(stepID uint)`. Each returns the updated `Job`. Add appends at `max(position)+1`. Delete leaves a gap in positions; order is by position, so a gap is harmless. A blank name is rejected with a readable error. Step ops on an unknown id return `ErrNotFound`.
+
+## Extraction
+
+- Add `steps` (array of `{name, details}`) to the forced-tool JSON schema; raise `max_tokens` enough for long details.
+- Prompt: steps come only from a section describing the interview or hiring process. Keep the posting's order. `name` is a short label. `details` includes every stated detail about that step. Return no steps if the posting has none. The page text is still untrusted data.
+- JobPosting JSON-LD text already goes into the page text; no fetch change is needed.
+
+## Boundaries
+
+- **Always:** use shadcn components; keep new tests offline; run `go test ./... && go vet ./...` plus `tsc --noEmit` and `npm run lint`.
+- **Ask first:** any extra step fields (dates, outcome), reordering, new dependencies.
+- **Never:** show progress on the job list; auto-save an import.
+
+## Out of Scope
+
+Job list progress · dates and scheduling · pass/fail outcomes · notes beyond `details` · drag-and-drop reordering · reminders · any progress display richer than a checkbox.
+
+## Testing Strategy
+
+- `internal/job`: steps round-trip in order; blanks dropped; cap enforced; failed step insert rolls back the job; add appends at the end; update, toggle and delete work; unknown id returns `ErrNotFound`; old jobs with no steps still list.
+- `internal/extract`: parsing of steps (with a testdata posting that has an interview-process section and one that has none), empty steps when absent.
+- Frontend: types check and lint; manual check of form pre-fill, detail-page ticking, add, edit and delete.
+
+## Success Criteria
+
+- All checks above pass.
+- A posting with an interview-process section yields steps with full details. A posting without one yields none.
+- Ticking, adding, editing and deleting steps on the detail page persists across app restarts.
+
+## Open Questions
+
+- None open. Ready for your approval before implementation.

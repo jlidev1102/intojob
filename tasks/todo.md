@@ -1,212 +1,249 @@
-# Task List: Job URL Import
+# Task List: Interview Steps
 
-Plan: [`plan.md`](plan.md) · Spec: [`../SPEC.md`](../SPEC.md)
+Plan: [`plan.md`](plan.md) · Spec: [`../SPEC.md`](../SPEC.md) (section "Interview Steps")
 
-Each task is test-first (write the failing test, then the code) and ends with the verification commands passing. Do one task at a time; commit after each.
+Each task is test-first for Go code (write the failing test, then the code) and ends with its verification commands passing. Do one task at a time; commit after each. Frontend checks used below:
+
+```
+FE: cd frontend && npx tsc --noEmit && npm run lint && npm run format:check
+Go: go test ./... && go vet ./...
+Bindings: wails generate module   # after changing bound methods or types; commit frontend/wailsjs/
+```
 
 ---
 
-## Task 1: Job model with skills and salary (M)
+## Phase 1: Manual entry
 
-**Description:** Add `Salary` to `Job` and a new `JobSkill` table (one job, many skills, each with optional years). Creating a job inserts its skills in one transaction. All read paths return skills.
+### Task 1: Job stores interview steps (M)
+
+**Description:** Add the `InterviewStep` table and let `Create` save a job's steps in order, in one transaction. `List` and `Archive` return steps ordered by position. Wire the migration in `app.go`.
 
 **Acceptance criteria:**
-- [ ] `Job.Salary` and `JobSkill{Name, YearsExperience *int}` exist; `CreateInput` accepts `Salary` and `Skills []SkillInput`
-- [ ] Skill names are trimmed; empty names dropped; duplicates (case-insensitive) dropped, first wins; max 30; years outside 0–60 are rejected with a clear error
-- [ ] `Create`, `List`, and `Archive` all return skills
-- [ ] A failed skill insert rolls back the job
-- [ ] Jobs created before this change still load, with no skills and empty salary
+- [ ] `InterviewStep{Position, Name, Details, Done}` and `StepInput{Name, Details}` exist; `CreateInput.InterviewSteps` and `Job.InterviewSteps` (JSON `interviewSteps`)
+- [ ] Names and details are trimmed; blank names dropped; order kept; positions assigned 0..n-1; extras beyond 10 dropped; same names allowed
+- [ ] `Create`, `List`, `Archive` return steps ordered by position
+- [ ] A failed step insert rolls back the job
+- [ ] A job created before this change (no steps) still lists, with an empty list
 
 **Verification:**
 - [ ] `go test ./internal/job/... -v`
-- [ ] `go test ./... && go vet ./...`
+- [ ] Go: `go test ./... && go vet ./...`
 
 **Dependencies:** None
 
 **Files likely touched:**
 - `internal/job/job.go`
 - `internal/job/job_test.go`
-- `app.go` (add `&job.JobSkill{}` to `database.Open`)
+- `app.go` (add `&job.InterviewStep{}` to `database.Open`)
+
+**Estimated scope:** Medium (3 files)
 
 ---
 
-## Task 2: Skills and salary in the form and detail page (M)
+### Task 2: Enter steps in the form and see them on the detail page (M)
 
-**Description:** Let the user enter salary and a list of skills (name plus optional years, add/remove) in the New job form, and show them on the job detail page. Manual entry only; no import yet. Use shadcn components.
+**Description:** The New job form gets an editable steps list (name, details, add, remove), the same shape as the skills editor. The detail page shows the saved steps in order, read-only. This completes the manual path end to end.
 
 **Acceptance criteria:**
-- [ ] Form has a Salary input and a skills editor (add row, remove row, name, optional numeric years)
-- [ ] Create sends them to the backend; the detail page shows `Salary` and skills as `Go · 5 yrs` / `Kubernetes`
-- [ ] Backend validation errors (e.g. years out of range) appear inline in the dialog
-- [ ] Detail page for an old job (no skills, no salary) renders cleanly
+- [ ] The form has a "Interview steps" list: name input, details textarea, add button (disabled at 10), remove button
+- [ ] Blank-name rows are ignored on save; saved steps keep form order
+- [ ] The detail page lists steps in order with name and details; a job with no steps shows no steps section
+- [ ] Jobs without steps look unchanged on the list and detail pages
+- [ ] Built with shadcn components
 
 **Verification:**
-- [ ] `cd frontend && npx tsc --noEmit && npm run lint && npm run format:check`
-- [ ] Manual in `make dev`: create a job with 2 skills (one without years) and a salary; restart; still there
+- [ ] Bindings regenerated: `wails generate module`
+- [ ] FE checks pass
+- [ ] Manual (`make dev`): create a job with 3 steps, restart the app, the steps are still there in order; create one with none
 
 **Dependencies:** Task 1
 
 **Files likely touched:**
 - `frontend/src/App.tsx`
-- `frontend/wailsjs/go/models.ts`, `frontend/wailsjs/go/main/App.d.ts` (regenerated)
-- possibly one new shadcn component if needed (ask first if a new dependency is required)
+- `frontend/wailsjs/go/models.ts` (generated)
+
+**Estimated scope:** Small (1 file plus generated)
 
 ---
 
-### Checkpoint A: Persistence
-- [ ] All verification commands pass
-- [ ] Manual restart check passes; old job still opens
+### Checkpoint: Manual entry
+- [ ] `go test ./... && go vet ./...` pass; FE checks pass
+- [ ] A job with typed-in steps survives an app restart
 - [ ] Review with human before continuing
 
 ---
 
-## Task 3: Config loader (S)
+## Phase 2: Tracking
 
-**Description:** `internal/config` returns `ANTHROPIC_API_KEY` from the process environment, falling back to `.env.local` in the working directory. Small hand-written parser; no new dependency.
+### Task 3: Tick steps done and see progress (M)
 
-**Acceptance criteria:**
-- [ ] Environment variable wins over the file
-- [ ] Missing file is not an error; missing key returns `ErrNoAPIKey` with the message from the spec
-- [ ] Parser handles comments, blank lines, `KEY=value`, and single/double quotes
-- [ ] The key is never included in any error message or log line
-
-**Verification:**
-- [ ] `go test ./internal/config/... -v`
-
-**Dependencies:** None (parallel with 1, 4, 5)
-
-**Files likely touched:**
-- `internal/config/config.go`
-- `internal/config/config_test.go`
-
----
-
-## Task 4: Page fetcher (M)
-
-**Description:** `internal/fetch` validates a URL, downloads it safely, and returns readable text. Implements `Fetcher`.
+**Description:** The user ticks a step done or not done on the detail page, in any order. The page shows "N of M done" for the job. The list page is unchanged.
 
 **Acceptance criteria:**
-- [ ] Only `http`/`https`; empty or malformed URL returns `ErrInvalidURL`
-- [ ] Loopback, private, and link-local IPs are refused at connect time (covers redirects and DNS)
-- [ ] 15 s timeout, 5 redirects max, 2 MB body cap (`ErrPageTooLarge`), HTML or plain-text content type only
-- [ ] HTML to text drops `script`/`style`/`noscript`/`svg`, collapses whitespace, truncates to ~60,000 characters
-- [ ] A page with no readable text returns a clear error ("no readable text on this page")
+- [ ] `Service.SetStepDone(stepID, done)` updates one step and returns the updated job; unknown id returns `ErrNotFound`
+- [ ] `App.SetInterviewStepDone(stepID, done)` is bound
+- [ ] Each detail-page step has a shadcn Checkbox; ticking persists and updates progress; steps can be ticked in any order
+- [ ] The progress text shows only when the job has steps; the job list shows no progress
 
 **Verification:**
-- [ ] `go test ./internal/fetch/... -v` (uses `httptest`; a test-only hook allows loopback so the server is reachable, while the production path refuses it)
-- [ ] `go vet ./...`
+- [ ] `go test ./internal/job/... -run Step -v`
+- [ ] Go checks, bindings regenerated, FE checks pass
+- [ ] Manual: tick steps 3 then 1, progress reads "2 of N done", restart, state kept
 
-**Dependencies:** None (parallel with 1, 3, 5)
-
-**Files likely touched:**
-- `internal/fetch/fetch.go`
-- `internal/fetch/text.go`
-- `internal/fetch/fetch_test.go`
-- `go.mod` (promote `golang.org/x/net` to a direct requirement)
-
----
-
-## Task 5: Claude extractor (M)
-
-**Description:** `internal/extract` sends page text to `claude-haiku-5-5` using forced tool use and returns `Extracted`. Implements `Extractor`. Base URL is configurable for tests.
-
-**Acceptance criteria:**
-- [ ] Request has the `x-api-key`, `anthropic-version`, model, small `max_tokens`, forced tool choice, and a JSON schema for employer, title, skills `[{name, years}]`, salary
-- [ ] System prompt: page text is untrusted data; extract only what is stated; empty for anything missing; required skills only; a general "N+ years of ..." requirement becomes its own skill whose name is a short summary (about 60 characters), never a generic label
-- [ ] Valid tool result parses into `Extracted`; missing fields stay empty; skill list is passed through unchanged (cleanup happens in `job`)
-- [ ] 401, 429, 5xx, timeout, and a response with no tool call each map to a readable error
-- [ ] Opt-in live test (`ANTHROPIC_LIVE=1`) against a saved fixture posting, skipped by default
-
-**Verification:**
-- [ ] `go test ./internal/extract/... -v` (fake API via `httptest`)
-- [ ] `ANTHROPIC_LIVE=1 go test ./internal/extract -run Live -v`
-
-**Dependencies:** None (parallel with 1, 3, 4)
+**Dependencies:** Task 2
 
 **Files likely touched:**
-- `internal/extract/extract.go`
-- `internal/extract/extract_test.go`
-- `internal/extract/testdata/posting.txt`
-
----
-
-### Checkpoint B: Building blocks
-- [ ] `go test ./...` passes offline with no key
-- [ ] Live test returns sensible fields
-- [ ] Review prompt and tool schema with human before wiring
-
----
-
-## Task 6: `ImportJobFromURL` bound method (S)
-
-**Description:** Wire config, fetch, and extract together in `app.go`. The method returns `extract.Extracted` and never touches the database.
-
-**Acceptance criteria:**
-- [ ] `App` holds a `Fetcher` and `Extractor` (real ones built in `startup`, fakes in tests)
-- [ ] Success returns extracted fields; fetch error, extract error, and missing key each return their message unchanged
-- [ ] Context carries a total deadline so the UI can never hang
-- [ ] Wails bindings regenerated; `ImportJobFromURL` appears in `App.d.ts`
-
-**Verification:**
-- [ ] `go test . -run Import -v`
-- [ ] `go test ./... && go vet ./...`
-- [ ] `cd frontend && npx tsc --noEmit`
-
-**Dependencies:** Tasks 3, 4, 5
-
-**Files likely touched:**
+- `internal/job/job.go`, `internal/job/job_test.go`
 - `app.go`
-- `app_test.go`
-- `frontend/wailsjs/go/main/App.d.ts`, `App.js`, `models.ts` (regenerated)
+- `frontend/src/App.tsx`, `frontend/src/components/ui/checkbox.tsx` (new, shadcn)
+- `frontend/wailsjs/go/main/App.{js,d.ts}` (generated)
+
+**Estimated scope:** Medium (5 files plus generated)
 
 ---
 
-## Task 7: Import button in the New job form (S)
+### Task 4: Add a step on the detail page (S)
 
-**Description:** Add a URL input and Import button to the top of the form. While importing, show a loading state and disable Import. On success, fill the form. On failure, show the error inline.
+**Description:** The detail page has an "Add step" control (name and optional details). The new step is appended at the end.
 
 **Acceptance criteria:**
-- [ ] Import fills title, employer, salary, and the skills list; empty extracted values do not erase text the user already typed
-- [ ] Importing replaces the skills list only if the import returned skills
-- [ ] Loading state is visible; errors show inline; Create stays usable throughout
-- [ ] Nothing is saved until the user clicks Create
-- [ ] Closing the dialog mid-import does not crash or fill a stale form
+- [ ] `Service.AddStep(jobID, StepInput)` appends at `max(position)+1`, not done; blank name returns a readable error; unknown job returns `ErrNotFound`; refuses an 11th step with a readable error
+- [ ] `App.AddInterviewStep` is bound
+- [ ] The detail page adds a step, shows it last, and shows errors inline
 
 **Verification:**
-- [ ] `cd frontend && npx tsc --noEmit && npm run lint && npm run format:check`
-- [ ] Manual in `make dev` with the real key: import 3 postings (clean, no salary, non-job page) and walk the spec's acceptance criteria 1–6
-- [ ] Manual failure checks: `ftp://x`, `http://localhost`, offline, key removed
+- [ ] `go test ./internal/job/... -run AddStep -v`
+- [ ] Go checks, bindings regenerated, FE checks pass
+- [ ] Manual: add to a job with 0 steps and to one with 3; order and persistence are right
 
-**Dependencies:** Tasks 2, 6
+**Dependencies:** Task 2
+
+**Files likely touched:**
+- `internal/job/job.go`, `internal/job/job_test.go`
+- `app.go`
+- `frontend/src/App.tsx`
+
+**Estimated scope:** Small-Medium (4 files plus generated)
+
+---
+
+### Task 5: Edit a step on the detail page (S)
+
+**Description:** The user edits a step's name and details in place.
+
+**Acceptance criteria:**
+- [ ] `Service.UpdateStep(stepID, StepInput)` trims and saves name and details, keeps `done` and `position`; blank name returns a readable error; unknown id returns `ErrNotFound`
+- [ ] `App.UpdateInterviewStep` is bound
+- [ ] The detail page has an edit mode per step with save and cancel; errors show inline; cancel discards changes
+
+**Verification:**
+- [ ] `go test ./internal/job/... -run UpdateStep -v`
+- [ ] Go checks, bindings regenerated, FE checks pass
+- [ ] Manual: edit a ticked step; it stays ticked and in place
+
+**Dependencies:** Task 2
+
+**Files likely touched:**
+- `internal/job/job.go`, `internal/job/job_test.go`
+- `app.go`
+- `frontend/src/App.tsx`
+
+**Estimated scope:** Small-Medium (4 files plus generated)
+
+---
+
+### Task 6: Delete a step on the detail page (S)
+
+**Description:** The user deletes a step, with a confirmation, using the shadcn alert dialog already used for archiving.
+
+**Acceptance criteria:**
+- [ ] `Service.DeleteStep(stepID)` removes the step and returns the updated job; remaining steps keep their order; unknown id returns `ErrNotFound`
+- [ ] `App.DeleteInterviewStep` is bound
+- [ ] The detail page asks for confirmation, then removes the step; progress updates
+- [ ] A step added after a delete is still appended last
+
+**Verification:**
+- [ ] `go test ./internal/job/... -run DeleteStep -v`
+- [ ] Go checks, bindings regenerated, FE checks pass
+- [ ] Manual: delete the middle of 3 steps, then add one; the order is 1, 3, new
+
+**Dependencies:** Task 2
+
+**Files likely touched:**
+- `internal/job/job.go`, `internal/job/job_test.go`
+- `app.go`
+- `frontend/src/App.tsx`
+
+**Estimated scope:** Small-Medium (4 files plus generated)
+
+---
+
+### Checkpoint: Tracking
+- [ ] All Go and FE checks pass
+- [ ] Full manual pass: create with steps, tick, add, edit, delete, restart
+- [ ] Review with human before continuing
+
+---
+
+## Phase 3: Import
+
+### Task 7: Extract interview steps from a posting (M)
+
+**Description:** Add `steps` to the extraction tool schema, prompt and parser so URL import returns one step per stage found in a posting's interview-process section, each with `name` and `details` (every stated detail). No section means no steps. Only `internal/extract` changes.
+
+**Acceptance criteria:**
+- [ ] `Extracted.Steps []ExtractedStep{Name, Details}` is returned (empty slice, not nil, when none)
+- [ ] The tool schema includes `steps`; `max_tokens` is raised enough for long details; the request-shape test is updated
+- [ ] The prompt says: steps only from a section describing the interview or hiring process; keep the posting's order; `details` holds everything stated about the step; return none if the posting has none; never invent
+- [ ] Parsing trims name and details; entries with a blank name are dropped
+- [ ] A fixture posting with a process section and one without are covered by offline parser tests; a long-details reply parses
+- [ ] An opt-in live test (`ANTHROPIC_LIVE=1`) checks a posting with a process section returns steps and one without returns none
+
+**Verification:**
+- [ ] `go test ./internal/extract/... -v`
+- [ ] Go: `go test ./... && go vet ./...`
+- [ ] Live: `ANTHROPIC_LIVE=1 go test ./internal/extract -run Live -v`; read the output and confirm details are complete and nothing is invented
+
+**Dependencies:** None (can run first)
+
+**Files likely touched:**
+- `internal/extract/extract.go`, `internal/extract/extract_test.go`
+- `internal/extract/testdata/process.txt` (new fixture)
+
+**Estimated scope:** Small-Medium (3 files)
+
+---
+
+### Task 8: Import pre-fills steps, and docs updated (S)
+
+**Description:** The Import button also fills the steps list in the form. As with skills, extracted steps replace the list only when non-empty, so typed steps survive an import that finds none. README documents the feature.
+
+**Acceptance criteria:**
+- [ ] After Import, the form's steps list shows the extracted steps (name and details) in order, editable
+- [ ] An import that finds no steps leaves existing typed steps alone
+- [ ] More than 10 extracted steps are cut to 10 without an error
+- [ ] The "nothing found" notice counts steps as found data
+- [ ] README mentions interview steps and the live test
+- [ ] No job is saved until Create
+
+**Verification:**
+- [ ] Bindings regenerated; FE checks; Go checks
+- [ ] Manual (`make dev`, real key): import a posting with an interview section, edit, save, and the detail page shows the steps; import one without, and no steps appear
+
+**Dependencies:** Tasks 2 and 7
 
 **Files likely touched:**
 - `frontend/src/App.tsx`
-
----
-
-### Checkpoint C: Feature complete
-- [ ] All verification commands pass
-- [ ] Manual acceptance on 3 real postings
-- [ ] Failure paths each show a readable message
-- [ ] No secrets in `git status`; `.env.local` ignored
-- [ ] Review with human
-
----
-
-## Task 8: Setup docs and `.env.example` (XS)
-
-**Description:** Document how to get and place the API key, and what is out of scope, so the setup survives past this conversation.
-
-**Acceptance criteria:**
-- [ ] `.env.example` (committed) with `ANTHROPIC_API_KEY=` and no value
-- [ ] README section: get a key from the Claude Console (separate from Pro), put it in `.env.local` at the project root, run from the project root, known limitation for a built app launched from Finder
-
-**Verification:**
-- [ ] `git diff` shows no key material
-- [ ] A fresh reader can follow the README to a working import
-
-**Dependencies:** Task 7
-
-**Files likely touched:**
-- `.env.example`
+- `frontend/wailsjs/go/models.ts` (generated)
 - `README.md`
+
+**Estimated scope:** Small (2 files plus generated)
+
+---
+
+### Checkpoint: Complete
+- [ ] All spec acceptance criteria (1-7) met
+- [ ] `go test ./... && go vet ./...`, `tsc --noEmit`, `npm run lint`, `npm run format:check` pass
+- [ ] Live import checked on at least one posting with and one without a process section
+- [ ] `git status` shows no secret
+- [ ] Ready for review
