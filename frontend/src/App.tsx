@@ -89,6 +89,67 @@ function SkillsEditor({
   )
 }
 
+// Matches job.MaxSteps in the Go service.
+const MAX_STEPS = 10
+
+// An interview step row in the form.
+type StepRow = { name: string; details: string }
+
+function StepsEditor({
+  steps,
+  onChange,
+}: {
+  steps: StepRow[]
+  onChange: (steps: StepRow[]) => void
+}) {
+  const update = (i: number, patch: Partial<StepRow>) =>
+    onChange(steps.map((s, idx) => (idx === i ? { ...s, ...patch } : s)))
+
+  return (
+    <div className="grid gap-2">
+      <Label>Interview steps</Label>
+      {steps.map((s, i) => (
+        <div key={i} className="grid gap-2 rounded-md border p-2">
+          <div className="flex items-center gap-2">
+            <Input
+              aria-label={`Step ${i + 1} name`}
+              placeholder={`Step ${i + 1}, e.g. Recruiter screen`}
+              value={s.name}
+              autoComplete="off"
+              onChange={(e) => update(i, { name: e.target.value })}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={`Remove step ${i + 1}`}
+              onClick={() => onChange(steps.filter((_, idx) => idx !== i))}
+            >
+              <X />
+            </Button>
+          </div>
+          <Textarea
+            aria-label={`Step ${i + 1} details`}
+            placeholder="Details (optional)"
+            value={s.details}
+            onChange={(e) => update(i, { details: e.target.value })}
+          />
+        </div>
+      ))}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="w-fit"
+        disabled={steps.length >= MAX_STEPS}
+        onClick={() => onChange([...steps, { name: '', details: '' }])}
+      >
+        <Plus /> Add step
+      </Button>
+    </div>
+  )
+}
+
 function NewJobForm({
   onOpenChange,
   onCreated,
@@ -101,6 +162,7 @@ function NewJobForm({
   const [description, setDescription] = useState('')
   const [salary, setSalary] = useState('')
   const [skills, setSkills] = useState<SkillRow[]>([])
+  const [steps, setSteps] = useState<StepRow[]>([])
   const [url, setUrl] = useState('')
   const [importing, setImporting] = useState(false)
   const [notice, setNotice] = useState('')
@@ -172,6 +234,7 @@ function NewJobForm({
           description,
           salary,
           skills: skillInputs,
+          interviewSteps: steps.map((s) => job.StepInput.createFrom(s)),
         }),
       )
       onCreated(created)
@@ -248,6 +311,7 @@ function NewJobForm({
         />
       </div>
       <SkillsEditor skills={skills} onChange={setSkills} />
+      <StepsEditor steps={steps} onChange={setSteps} />
       <div className="grid gap-2">
         <Label htmlFor="job-description">Job description</Label>
         <Textarea
@@ -340,6 +404,25 @@ function JobDetail({ job: j, onArchived }: { job: job.Job; onArchived: (j: job.J
               </li>
             ))}
           </ul>
+        </section>
+      )}
+      {j.interviewSteps?.length > 0 && (
+        <section className="mt-6">
+          <h2 className="mb-2 text-sm font-medium">Interview steps</h2>
+          <ol className="grid gap-2">
+            {j.interviewSteps.map((st, i) => (
+              <li key={st.id} className="rounded-md border p-3">
+                <p className="text-sm font-medium">
+                  {i + 1}. {st.name}
+                </p>
+                {st.details && (
+                  <p className="mt-1 text-sm whitespace-pre-wrap text-muted-foreground">
+                    {st.details}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ol>
         </section>
       )}
       <section className="mt-6 text-sm whitespace-pre-wrap">

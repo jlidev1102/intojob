@@ -45,15 +45,15 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 **Description:** The New job form gets an editable steps list (name, details, add, remove), the same shape as the skills editor. The detail page shows the saved steps in order, read-only. This completes the manual path end to end.
 
 **Acceptance criteria:**
-- [ ] The form has a "Interview steps" list: name input, details textarea, add button (disabled at 10), remove button
-- [ ] Blank-name rows are ignored on save; saved steps keep form order
-- [ ] The detail page lists steps in order with name and details; a job with no steps shows no steps section
-- [ ] Jobs without steps look unchanged on the list and detail pages
-- [ ] Built with shadcn components
+- [x] The form has a "Interview steps" list: name input, details textarea, add button (disabled at 10), remove button
+- [x] Blank-name rows are ignored on save; saved steps keep form order
+- [x] The detail page lists steps in order with name and details; a job with no steps shows no steps section
+- [x] Jobs without steps look unchanged on the list and detail pages
+- [x] Built with shadcn components
 
 **Verification:**
-- [ ] Bindings regenerated: `wails generate module`
-- [ ] FE checks pass
+- [x] Bindings updated by hand in generated style (wails CLI not installed); re-run `wails generate module` when available
+- [x] FE checks pass
 - [ ] Manual (`make dev`): create a job with 3 steps, restart the app, the steps are still there in order; create one with none
 
 **Dependencies:** Task 1

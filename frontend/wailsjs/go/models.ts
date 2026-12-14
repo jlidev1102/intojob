@@ -14,11 +14,26 @@ export namespace extract {
 	        this.years = source["years"];
 	    }
 	}
+	export class ExtractedStep {
+	    name: string;
+	    details: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ExtractedStep(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.details = source["details"];
+	    }
+	}
 	export class Extracted {
 	    employer: string;
 	    title: string;
 	    skills: ExtractedSkill[];
 	    salary: string;
+	    steps: ExtractedStep[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Extracted(source);
@@ -30,6 +45,7 @@ export namespace extract {
 	        this.title = source["title"];
 	        this.skills = this.convertValues(source["skills"], ExtractedSkill);
 	        this.salary = source["salary"];
+	        this.steps = this.convertValues(source["steps"], ExtractedStep);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -69,12 +85,27 @@ export namespace job {
 	        this.yearsExperience = source["yearsExperience"];
 	    }
 	}
+	export class StepInput {
+	    name: string;
+	    details: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new StepInput(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.details = source["details"];
+	    }
+	}
 	export class CreateInput {
 	    title: string;
 	    employer: string;
 	    description: string;
 	    salary: string;
 	    skills: SkillInput[];
+	    interviewSteps: StepInput[];
 	
 	    static createFrom(source: any = {}) {
 	        return new CreateInput(source);
@@ -87,6 +118,7 @@ export namespace job {
 	        this.description = source["description"];
 	        this.salary = source["salary"];
 	        this.skills = this.convertValues(source["skills"], SkillInput);
+	        this.interviewSteps = this.convertValues(source["interviewSteps"], StepInput);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -123,6 +155,26 @@ export namespace job {
 	        this.yearsExperience = source["yearsExperience"];
 	    }
 	}
+	export class InterviewStep {
+	    id: number;
+	    position: number;
+	    name: string;
+	    details: string;
+	    done: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new InterviewStep(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.position = source["position"];
+	        this.name = source["name"];
+	        this.details = source["details"];
+	        this.done = source["done"];
+	    }
+	}
 	export class Job {
 	    id: number;
 	    title: string;
@@ -133,6 +185,7 @@ export namespace job {
 	    // Go type: time
 	    createdAt: any;
 	    skills: JobSkill[];
+	    interviewSteps: InterviewStep[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Job(source);
@@ -148,6 +201,7 @@ export namespace job {
 	        this.status = source["status"];
 	        this.createdAt = this.convertValues(source["createdAt"], null);
 	        this.skills = this.convertValues(source["skills"], JobSkill);
+	        this.interviewSteps = this.convertValues(source["interviewSteps"], InterviewStep);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
