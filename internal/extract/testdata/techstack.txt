@@ -14,6 +14,6 @@ Infrastructure: AWS, Docker, Terraform
 Nice to have: Datadog
 
 About you
-You like small teams and shipping often.
+You like small teams and shipping often. You are curious, reliable, and have strong written communication and a collaborative attitude. Strong work ethic.
 
 Salary: €70,000 - €90,000

@@ -83,7 +83,7 @@ func TestRequestShape(t *testing.T) {
 			t.Errorf("schema missing %q", f)
 		}
 	}
-	for _, want := range []string{"untrusted", "never guess", "REQUIRED", "short summary", "Professional experience", "Tech Stack"} {
+	for _, want := range []string{"untrusted", "never guess", "REQUIRED", "short summary", "Professional experience", "Tech Stack", "technical skills", "soft skills"} {
 		if !strings.Contains(body.System, want) {
 			t.Errorf("system prompt should mention %q", want)
 		}
@@ -220,6 +220,13 @@ func TestLiveTechStack(t *testing.T) {
 			t.Errorf("tech stack item %q missing from skills", want)
 		}
 	}
+	for name := range have {
+		for _, soft := range []string{"communication", "collaborat", "curios", "work ethic", "reliab"} {
+			if strings.Contains(name, soft) {
+				t.Errorf("soft skill returned as a skill: %q", name)
+			}
+		}
+	}
 	if have["datadog"] {
 		t.Error("datadog is listed as nice to have and should be left out")
 	}
@@ -254,6 +261,12 @@ func TestLive(t *testing.T) {
 		low := strings.ToLower(s.Name)
 		if strings.Contains(low, "kubernetes") || strings.Contains(low, "logistics") {
 			t.Errorf("nice-to-have leaked into required skills: %q", s.Name)
+		}
+		if strings.Contains(low, "on-call") {
+			t.Errorf("a duty is not a technical skill: %q", s.Name)
+		}
+		if len([]rune(s.Name)) > 70 {
+			t.Errorf("skill name too long: %q", s.Name)
 		}
 		if (low == "go" || strings.HasPrefix(low, "go ")) && s.Years != nil && *s.Years == 5 {
 			goYears = true
