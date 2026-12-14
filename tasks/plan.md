@@ -47,7 +47,7 @@ Task 7 has no dependency and can run in parallel with anything. Tasks 3-6 each n
 - [x] Task 3: Tick steps done and see progress (M)
 - [x] Task 4: Add a step on the detail page (S)
 - [x] Task 5: Edit a step on the detail page (S)
-- [ ] Task 6: Delete a step on the detail page (S)
+- [x] Task 6: Delete a step on the detail page (S)
 
 ### Checkpoint: Tracking
 

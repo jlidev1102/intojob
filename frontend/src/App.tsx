@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Archive, Download, LoaderCircle, Pencil, Plus, Search, X } from 'lucide-react'
+import { Archive, Download, LoaderCircle, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
 import {
   AddInterviewStep,
   ArchiveJob,
   CreateJob,
+  DeleteInterviewStep,
   ImportJobFromURL,
   ListJobs,
   SetInterviewStepDone,
@@ -373,6 +374,7 @@ function StepItem({
   onUpdated: (j: job.Job) => void
 }) {
   const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [name, setName] = useState(step.name)
   const [details, setDetails] = useState(step.details)
   const [error, setError] = useState('')
@@ -396,6 +398,16 @@ function StepItem({
       setError(errorMessage(err))
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function remove() {
+    setError('')
+    try {
+      onUpdated(await DeleteInterviewStep(step.id))
+      setDeleting(false)
+    } catch (err) {
+      setError(errorMessage(err))
     }
   }
 
@@ -453,6 +465,40 @@ function StepItem({
       >
         <Pencil />
       </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={`Delete step ${index + 1}`}
+        onClick={() => {
+          setError('')
+          setDeleting(true)
+        }}
+      >
+        <Trash2 />
+      </Button>
+      <AlertDialog open={deleting} onOpenChange={setDeleting}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this step?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {step.name} will be removed from this job's interview steps.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {error && <p className="text-sm text-destructive">{error}</p>}
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                // Keep the dialog open if the delete fails, so the error stays visible.
+                e.preventDefault()
+                void remove()
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </li>
   )
 }

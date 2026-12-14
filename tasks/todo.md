@@ -157,14 +157,14 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 **Description:** The user deletes a step, with a confirmation, using the shadcn alert dialog already used for archiving.
 
 **Acceptance criteria:**
-- [ ] `Service.DeleteStep(stepID)` removes the step and returns the updated job; remaining steps keep their order; unknown id returns `ErrNotFound`
-- [ ] `App.DeleteInterviewStep` is bound
-- [ ] The detail page asks for confirmation, then removes the step; progress updates
-- [ ] A step added after a delete is still appended last
+- [x] `Service.DeleteStep(stepID)` removes the step and returns the updated job; remaining steps keep their order; unknown id returns `ErrNotFound`
+- [x] `App.DeleteInterviewStep` is bound
+- [x] The detail page asks for confirmation, then removes the step; progress updates
+- [x] A step added after a delete is still appended last
 
 **Verification:**
-- [ ] `go test ./internal/job/... -run DeleteStep -v`
-- [ ] Go checks, bindings regenerated, FE checks pass
+- [x] `go test ./internal/job/... -run DeleteStep -v`
+- [x] Go checks, bindings regenerated, FE checks pass
 - [ ] Manual: delete the middle of 3 steps, then add one; the order is 1, 3, new
 
 **Dependencies:** Task 2
