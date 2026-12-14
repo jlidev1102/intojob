@@ -57,6 +57,11 @@ func (a *App) ListJobs(query string) ([]job.Job, error) { return a.jobs.List(que
 // ArchiveJob turns a job from active to inactive.
 func (a *App) ArchiveJob(id uint) (job.Job, error) { return a.jobs.Archive(id) }
 
+// SetInterviewStepDone ticks or unticks an interview step and returns its job.
+func (a *App) SetInterviewStepDone(stepID uint, done bool) (job.Job, error) {
+	return a.jobs.SetStepDone(stepID, done)
+}
+
 // ImportJobFromURL downloads the page at url and asks Claude to read the job
 // details from it. It only returns them for the form to pre-fill; nothing is
 // saved. Errors are user-readable and pass through unchanged.

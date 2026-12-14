@@ -263,3 +263,74 @@ func TestJobWithoutStepsLists(t *testing.T) {
 		t.Fatalf("got %+v, %v", list, err)
 	}
 }
+
+func newJobWithSteps(t *testing.T, s *Service, names ...string) Job {
+	t.Helper()
+	in := []StepInput{}
+	for _, n := range names {
+		in = append(in, StepInput{Name: n})
+	}
+	j, err := s.Create(CreateInput{Title: "Dev", Employer: "Acme", InterviewSteps: in})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return j
+}
+
+func TestSetStepDoneTicksAndUnticks(t *testing.T) {
+	s := newService(t)
+	j := newJobWithSteps(t, s, "Intro", "Technical", "Onsite")
+
+	// Tick out of order: the last step first.
+	got, err := s.SetStepDone(j.InterviewSteps[2].ID, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ID != j.ID || len(got.InterviewSteps) != 3 {
+		t.Fatalf("unexpected job %+v", got)
+	}
+	done := []bool{got.InterviewSteps[0].Done, got.InterviewSteps[1].Done, got.InterviewSteps[2].Done}
+	if done[0] || done[1] || !done[2] {
+		t.Fatalf("done flags = %v, want [false false true]", done)
+	}
+
+	got, err = s.SetStepDone(j.InterviewSteps[2].ID, false)
+	if err != nil || got.InterviewSteps[2].Done {
+		t.Fatalf("untick: %+v, %v", got.InterviewSteps, err)
+	}
+}
+
+func TestSetStepDoneKeepsOrderAndPersists(t *testing.T) {
+	s := newService(t)
+	j := newJobWithSteps(t, s, "Intro", "Technical")
+	if _, err := s.SetStepDone(j.InterviewSteps[1].ID, true); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := s.List("")
+	if len(list) != 1 || list[0].InterviewSteps[0].Name != "Intro" || list[0].InterviewSteps[0].Done ||
+		list[0].InterviewSteps[1].Name != "Technical" || !list[0].InterviewSteps[1].Done {
+		t.Fatalf("list: %+v", list[0].InterviewSteps)
+	}
+}
+
+func TestSetStepDoneOnlyTouchesThatStep(t *testing.T) {
+	s := newService(t)
+	a := newJobWithSteps(t, s, "A1")
+	b := newJobWithSteps(t, s, "B1")
+	if _, err := s.SetStepDone(a.InterviewSteps[0].ID, true); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := s.List("")
+	for _, j := range list {
+		if j.ID == b.ID && j.InterviewSteps[0].Done {
+			t.Fatal("another job's step was ticked")
+		}
+	}
+}
+
+func TestSetStepDoneUnknownStep(t *testing.T) {
+	s := newService(t)
+	if _, err := s.SetStepDone(999, true); err != ErrNotFound {
+		t.Fatalf("got %v", err)
+	}
+}

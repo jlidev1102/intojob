@@ -205,3 +205,32 @@ func (s *Service) Archive(id uint) (Job, error) {
 	}
 	return j, nil
 }
+
+// load returns one job with its skills and interview steps.
+func (s *Service) load(id uint) (Job, error) {
+	var j Job
+	if err := withChildren(s.db).First(&j, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return Job{}, ErrNotFound
+		}
+		return Job{}, err
+	}
+	return j, nil
+}
+
+// SetStepDone ticks or unticks one interview step, in any order, and returns
+// the step's job.
+func (s *Service) SetStepDone(stepID uint, done bool) (Job, error) {
+	var st InterviewStep
+	if err := s.db.First(&st, stepID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return Job{}, ErrNotFound
+		}
+		return Job{}, err
+	}
+	// Update by column name so that false is written, not skipped as a zero value.
+	if err := s.db.Model(&st).Update("done", done).Error; err != nil {
+		return Job{}, err
+	}
+	return s.load(st.JobID)
+}
