@@ -14,3 +14,5 @@ export function ImportJobFromURL(arg1:string):Promise<extract.Extracted>;
 export function ListJobs(arg1:string):Promise<Array<job.Job>>;
 
 export function SetInterviewStepDone(arg1:number,arg2:boolean):Promise<job.Job>;
+
+export function UpdateInterviewStep(arg1:number,arg2:job.StepInput):Promise<job.Job>;

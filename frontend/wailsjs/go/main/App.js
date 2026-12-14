@@ -25,3 +25,7 @@ export function ListJobs(arg1) {
 export function SetInterviewStepDone(arg1, arg2) {
   return window['go']['main']['App']['SetInterviewStepDone'](arg1, arg2);
 }
+
+export function UpdateInterviewStep(arg1, arg2) {
+  return window['go']['main']['App']['UpdateInterviewStep'](arg1, arg2);
+}

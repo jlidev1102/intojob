@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Archive, Download, LoaderCircle, Plus, Search, X } from 'lucide-react'
+import { Archive, Download, LoaderCircle, Pencil, Plus, Search, X } from 'lucide-react'
 import {
   AddInterviewStep,
   ArchiveJob,
@@ -7,6 +7,7 @@ import {
   ImportJobFromURL,
   ListJobs,
   SetInterviewStepDone,
+  UpdateInterviewStep,
 } from '../wailsjs/go/main/App'
 import { job } from '../wailsjs/go/models'
 import { Badge } from '@/components/ui/badge'
@@ -360,6 +361,102 @@ function NewJobDialog({
   )
 }
 
+function StepItem({
+  step,
+  index,
+  onToggle,
+  onUpdated,
+}: {
+  step: job.InterviewStep
+  index: number
+  onToggle: (done: boolean) => void
+  onUpdated: (j: job.Job) => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [name, setName] = useState(step.name)
+  const [details, setDetails] = useState(step.details)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  function startEditing() {
+    setName(step.name)
+    setDetails(step.details)
+    setError('')
+    setEditing(true)
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    setSaving(true)
+    try {
+      onUpdated(await UpdateInterviewStep(step.id, job.StepInput.createFrom({ name, details })))
+      setEditing(false)
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (editing) {
+    return (
+      <li className="rounded-md border p-3">
+        <form className="grid gap-2" onSubmit={save}>
+          <Input
+            aria-label={`Step ${index + 1} name`}
+            value={name}
+            autoComplete="off"
+            autoFocus
+            onChange={(e) => setName(e.target.value)}
+          />
+          <Textarea
+            aria-label={`Step ${index + 1} details`}
+            placeholder="Details (optional)"
+            value={details}
+            onChange={(e) => setDetails(e.target.value)}
+          />
+          {error && <p className="text-sm text-destructive">{error}</p>}
+          <div className="flex gap-2">
+            <Button type="submit" size="sm" disabled={saving}>
+              Save
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      </li>
+    )
+  }
+  return (
+    <li className="flex items-start gap-3 rounded-md border p-3">
+      <Checkbox
+        className="mt-0.5"
+        aria-label={`Mark step ${index + 1} done`}
+        checked={step.done}
+        onCheckedChange={(checked) => onToggle(checked)}
+      />
+      <div className="min-w-0 flex-1">
+        <p className={cn('text-sm font-medium', step.done && 'text-muted-foreground line-through')}>
+          {index + 1}. {step.name}
+        </p>
+        {step.details && (
+          <p className="mt-1 text-sm whitespace-pre-wrap text-muted-foreground">{step.details}</p>
+        )}
+      </div>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={`Edit step ${index + 1}`}
+        onClick={startEditing}
+      >
+        <Pencil />
+      </Button>
+    </li>
+  )
+}
+
 function AddStepForm({ jobId, onAdded }: { jobId: number; onAdded: (j: job.Job) => void }) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
@@ -500,29 +597,13 @@ function JobDetail({ job: j, onUpdated }: { job: job.Job; onUpdated: (j: job.Job
         </h2>
         <ol className="grid gap-2">
           {steps.map((st, i) => (
-            <li key={st.id} className="flex items-start gap-3 rounded-md border p-3">
-              <Checkbox
-                className="mt-0.5"
-                aria-label={`Mark step ${i + 1} done`}
-                checked={st.done}
-                onCheckedChange={(checked) => void setStepDone(st.id, checked)}
-              />
-              <div className="min-w-0">
-                <p
-                  className={cn(
-                    'text-sm font-medium',
-                    st.done && 'text-muted-foreground line-through',
-                  )}
-                >
-                  {i + 1}. {st.name}
-                </p>
-                {st.details && (
-                  <p className="mt-1 text-sm whitespace-pre-wrap text-muted-foreground">
-                    {st.details}
-                  </p>
-                )}
-              </div>
-            </li>
+            <StepItem
+              key={st.id}
+              step={st}
+              index={i}
+              onToggle={(done) => void setStepDone(st.id, done)}
+              onUpdated={onUpdated}
+            />
           ))}
         </ol>
         {steps.length < MAX_STEPS && <AddStepForm jobId={j.id} onAdded={onUpdated} />}

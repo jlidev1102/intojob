@@ -132,13 +132,13 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 **Description:** The user edits a step's name and details in place.
 
 **Acceptance criteria:**
-- [ ] `Service.UpdateStep(stepID, StepInput)` trims and saves name and details, keeps `done` and `position`; blank name returns a readable error; unknown id returns `ErrNotFound`
-- [ ] `App.UpdateInterviewStep` is bound
-- [ ] The detail page has an edit mode per step with save and cancel; errors show inline; cancel discards changes
+- [x] `Service.UpdateStep(stepID, StepInput)` trims and saves name and details, keeps `done` and `position`; blank name returns a readable error; unknown id returns `ErrNotFound`
+- [x] `App.UpdateInterviewStep` is bound
+- [x] The detail page has an edit mode per step with save and cancel; errors show inline; cancel discards changes
 
 **Verification:**
-- [ ] `go test ./internal/job/... -run UpdateStep -v`
-- [ ] Go checks, bindings regenerated, FE checks pass
+- [x] `go test ./internal/job/... -run UpdateStep -v`
+- [x] Go checks, bindings regenerated, FE checks pass
 - [ ] Manual: edit a ticked step; it stays ticked and in place
 
 **Dependencies:** Task 2
