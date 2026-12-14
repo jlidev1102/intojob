@@ -32,7 +32,7 @@ Import calls the Claude API, which is a separate product from a Claude Pro subsc
 ### Limitations
 
 - **Run from the project root.** The key file is looked up in the working directory. A built app launched from Finder won't find it; use the environment variable until this is handled.
-- **Static pages only.** Pages that need a login or render with JavaScript (many LinkedIn and Indeed postings) usually return no readable text.
+- **No login, no JavaScript rendering.** The app reads the page as downloaded, plus the job data many sites embed for search engines (this is why Ashby links work). Pages that need a login or build everything with JavaScript and embed no such data (many LinkedIn and Indeed postings) usually return no readable text.
 - **Local addresses are blocked.** `localhost` and private-network URLs are refused on purpose.
 - **Review the result.** The model can misread a page, so check the fields before saving.
 

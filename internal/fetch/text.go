@@ -40,6 +40,7 @@ func toText(doc, contentType string) string {
 		return tidy(doc)
 	}
 	var b strings.Builder
+	var ldJSON []string
 	var walk func(*html.Node)
 	walk = func(n *html.Node) {
 		switch n.Type {
@@ -47,6 +48,9 @@ func toText(doc, contentType string) string {
 			// Newlines in HTML source are just spaces; block tags make real ones.
 			b.WriteString(whitespace.ReplaceAllString(n.Data, " "))
 		case html.ElementNode:
+			if n.DataAtom == atom.Script && isLDJSON(n) && n.FirstChild != nil {
+				ldJSON = append(ldJSON, n.FirstChild.Data)
+			}
 			if dropped[n.DataAtom] {
 				return
 			}
@@ -66,7 +70,21 @@ func toText(doc, contentType string) string {
 		}
 	}
 	walk(root)
-	return tidy(b.String())
+	visible := tidy(b.String())
+	// Pages drawn by JavaScript often have an empty body but embed the posting as data.
+	if posting := tidy(jobPostings(ldJSON)); posting != "" {
+		return tidy(posting + "\n\n" + visible)
+	}
+	return visible
+}
+
+func isLDJSON(n *html.Node) bool {
+	for _, a := range n.Attr {
+		if a.Key == "type" && strings.EqualFold(strings.TrimSpace(a.Val), "application/ld+json") {
+			return true
+		}
+	}
+	return false
 }
 
 // tidy collapses runs of spaces, trims each line, and removes blank lines.

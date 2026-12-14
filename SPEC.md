@@ -123,6 +123,7 @@ type JobSkill struct {
 - 15 s timeout, max 5 redirects, response body capped at 2 MB, `Content-Type` must be HTML or plain text.
 - Send a normal `User-Agent`; no cookies, no credentials.
 - HTML → text: drop `script`, `style`, `noscript`, `svg`, collapse whitespace, truncate to ~60,000 characters.
+- **Embedded job data:** a `<script type="application/ld+json">` block holding a schema.org `JobPosting` (also inside `@graph` or an array) is converted to text (title, employer, salary, description) and placed before the visible text. Many pages drawn with JavaScript, such as Ashby, carry the full posting this way. Other scripts are still dropped, and broken or unrelated JSON is ignored.
 
 **Extract**
 - One `POST https://api.anthropic.com/v1/messages`, 30 s timeout, small `max_tokens` (~1,000).
@@ -182,7 +183,7 @@ async function importFromUrl() {
 
 ## Out of Scope
 
-Raw HTML storage · login-walled or JavaScript-rendered pages (e.g. many LinkedIn postings) · auto-save · other LLM providers · batch/multi-URL import · retry/backoff beyond a single clear error · caching.
+Raw HTML storage · login-walled or JavaScript-rendered pages that carry no embedded JobPosting data (e.g. many LinkedIn postings) · auto-save · other LLM providers · batch/multi-URL import · retry/backoff beyond a single clear error · caching.
 
 ## Success Criteria
 

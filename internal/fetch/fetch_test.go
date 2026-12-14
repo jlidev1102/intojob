@@ -179,3 +179,70 @@ func TestLatin1Decoded(t *testing.T) {
 		t.Fatalf("got %q, %v", got, err)
 	}
 }
+
+const ashbyLike = `<!doctype html><html><head><title>Senior Software Engineer @ Miter</title>
+<script type="application/ld+json">{
+ "@context":"https://schema.org/","@type":"JobPosting","title":"Senior Software Engineer",
+ "description":"<h2>About</h2><p>We build payroll.</p><h3>Our Tech Stack:</h3><ul><li>React</li><li>Node/Express</li><li>MongoDB</li></ul>",
+ "hiringOrganization":{"@type":"Organization","name":"Miter"},
+ "baseSalary":{"@type":"MonetaryAmount","currency":"USD","value":{"@type":"QuantitativeValue","minValue":190000,"maxValue":230000,"unitText":"YEAR"}}
+}</script></head><body><div id="root"></div><script>window.x=1</script></body></html>`
+
+func TestJobPostingJSONLDIsIncluded(t *testing.T) {
+	srv := serve(t, "text/html", ashbyLike)
+	got, err := local().Text(context.Background(), srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Senior Software Engineer", "Employer: Miter", "190000", "230000", "USD", "YEAR",
+		"We build payroll.", "Our Tech Stack:", "React\nNode/Express\nMongoDB"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "<li>") || strings.Contains(got, "window.x") || strings.Contains(got, "@context") {
+		t.Errorf("markup or unrelated script leaked:\n%s", got)
+	}
+}
+
+func TestJobPostingFoundInGraphAndArray(t *testing.T) {
+	for name, ld := range map[string]string{
+		"graph": `{"@graph":[{"@type":"Organization","name":"Other"},{"@type":"JobPosting","title":"Graph Job","description":"desc"}]}`,
+		"array": `[{"@type":"WebSite"},{"@type":["Thing","JobPosting"],"title":"Graph Job","description":"desc"}]`,
+	} {
+		srv := serve(t, "text/html", `<html><body><p>visible</p><script type="application/ld+json">`+ld+`</script></body></html>`)
+		got, err := local().Text(context.Background(), srv.URL)
+		if err != nil || !strings.Contains(got, "Graph Job") || !strings.Contains(got, "visible") || strings.Contains(got, "Other") {
+			t.Errorf("%s: got %q, %v", name, got, err)
+		}
+	}
+}
+
+func TestOtherOrBrokenJSONLDIgnored(t *testing.T) {
+	for name, ld := range map[string]string{
+		"organization": `{"@type":"Organization","name":"Acme Inc"}`,
+		"broken":       `{"@type":"JobPosting", oops`,
+	} {
+		srv := serve(t, "text/html", `<html><body><p>visible</p><script type="application/ld+json">`+ld+`</script></body></html>`)
+		got, err := local().Text(context.Background(), srv.URL)
+		if err != nil || got != "visible" {
+			t.Errorf("%s: got %q, %v", name, got, err)
+		}
+	}
+}
+
+func TestJSONLDOnlyPageHasText(t *testing.T) {
+	srv := serve(t, "text/html", `<html><body><script type="application/ld+json">{"@type":"JobPosting","title":"Only Data"}</script></body></html>`)
+	got, err := local().Text(context.Background(), srv.URL)
+	if err != nil || !strings.Contains(got, "Only Data") {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}
+
+func TestEscapedHTMLDescription(t *testing.T) {
+	srv := serve(t, "text/html", `<html><body><script type="application/ld+json">{"@type":"JobPosting","title":"T","description":"&lt;p&gt;Escaped &amp;amp; fine&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Go&lt;/li&gt;&lt;/ul&gt;"}</script></body></html>`)
+	got, err := local().Text(context.Background(), srv.URL)
+	if err != nil || strings.Contains(got, "<") || !strings.Contains(got, "Escaped & fine") || !strings.Contains(got, "Go") {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}
