@@ -1,19 +1,5 @@
 export namespace extract {
 	
-	export class ExtractedSkill {
-	    name: string;
-	    years?: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new ExtractedSkill(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.name = source["name"];
-	        this.years = source["years"];
-	    }
-	}
 	export class ExtractedStep {
 	    name: string;
 	    details: string;
@@ -26,6 +12,20 @@ export namespace extract {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
 	        this.details = source["details"];
+	    }
+	}
+	export class ExtractedSkill {
+	    name: string;
+	    years?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ExtractedSkill(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.years = source["years"];
 	    }
 	}
 	export class Extracted {
@@ -66,25 +66,12 @@ export namespace extract {
 		    return a;
 		}
 	}
+	
 
 }
 
 export namespace job {
 	
-	export class SkillInput {
-	    name: string;
-	    yearsExperience?: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new SkillInput(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.name = source["name"];
-	        this.yearsExperience = source["yearsExperience"];
-	    }
-	}
 	export class StepInput {
 	    name: string;
 	    details: string;
@@ -97,6 +84,20 @@ export namespace job {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.name = source["name"];
 	        this.details = source["details"];
+	    }
+	}
+	export class SkillInput {
+	    name: string;
+	    yearsExperience?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SkillInput(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.yearsExperience = source["yearsExperience"];
 	    }
 	}
 	export class CreateInput {
@@ -139,22 +140,6 @@ export namespace job {
 		    return a;
 		}
 	}
-	export class JobSkill {
-	    id: number;
-	    name: string;
-	    yearsExperience?: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new JobSkill(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.id = source["id"];
-	        this.name = source["name"];
-	        this.yearsExperience = source["yearsExperience"];
-	    }
-	}
 	export class InterviewStep {
 	    id: number;
 	    position: number;
@@ -173,6 +158,22 @@ export namespace job {
 	        this.name = source["name"];
 	        this.details = source["details"];
 	        this.done = source["done"];
+	    }
+	}
+	export class JobSkill {
+	    id: number;
+	    name: string;
+	    yearsExperience?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new JobSkill(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.yearsExperience = source["yearsExperience"];
 	    }
 	}
 	export class Job {
@@ -222,6 +223,7 @@ export namespace job {
 		    return a;
 		}
 	}
+	
 	
 
 }
