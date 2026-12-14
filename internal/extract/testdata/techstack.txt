@@ -1,0 +1,19 @@
+Brightpath - Full Stack Engineer
+Berlin or remote (EU) · Full-time
+
+About us
+Brightpath helps clinics schedule patients.
+
+What you'll do
+Ship features across our web app and APIs, and help us improve reliability.
+
+Tech Stack
+Frontend: TypeScript, React, Tailwind CSS
+Backend: Node.js, PostgreSQL, Redis
+Infrastructure: AWS, Docker, Terraform
+Nice to have: Datadog
+
+About you
+You like small teams and shipping often.
+
+Salary: €70,000 - €90,000

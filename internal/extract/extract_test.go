@@ -83,7 +83,7 @@ func TestRequestShape(t *testing.T) {
 			t.Errorf("schema missing %q", f)
 		}
 	}
-	for _, want := range []string{"untrusted", "never guess", "REQUIRED", "short summary", "Professional experience"} {
+	for _, want := range []string{"untrusted", "never guess", "REQUIRED", "short summary", "Professional experience", "Tech Stack"} {
 		if !strings.Contains(body.System, want) {
 			t.Errorf("system prompt should mention %q", want)
 		}
@@ -188,6 +188,40 @@ func TestTimeout(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), testKey) {
 		t.Fatal("error leaks the key")
+	}
+}
+
+// TestLiveTechStack checks that a "Tech Stack" section becomes required skills.
+func TestLiveTechStack(t *testing.T) {
+	if os.Getenv("ANTHROPIC_LIVE") != "1" {
+		t.Skip("set ANTHROPIC_LIVE=1 to call the real Claude API")
+	}
+	key, err := config.APIKey("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := os.ReadFile("testdata/techstack.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := New(key).Job(context.Background(), string(page))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pretty, _ := json.MarshalIndent(got, "", "  ")
+	t.Logf("extracted:\n%s", pretty)
+
+	have := map[string]bool{}
+	for _, s := range got.Skills {
+		have[strings.ToLower(s.Name)] = true
+	}
+	for _, want := range []string{"typescript", "react", "node.js", "postgresql", "redis", "aws", "docker", "terraform"} {
+		if !have[want] {
+			t.Errorf("tech stack item %q missing from skills", want)
+		}
+	}
+	if have["datadog"] {
+		t.Error("datadog is listed as nice to have and should be left out")
 	}
 }
 
