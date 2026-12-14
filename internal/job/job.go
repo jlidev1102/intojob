@@ -221,14 +221,23 @@ func (s *Service) load(id uint) (Job, error) {
 	return j, nil
 }
 
+// findStep returns one interview step, or ErrNotFound.
+func (s *Service) findStep(id uint) (InterviewStep, error) {
+	var st InterviewStep
+	if err := s.db.First(&st, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return InterviewStep{}, ErrNotFound
+		}
+		return InterviewStep{}, err
+	}
+	return st, nil
+}
+
 // SetStepDone ticks or unticks one interview step, in any order, and returns
 // the step's job.
 func (s *Service) SetStepDone(stepID uint, done bool) (Job, error) {
-	var st InterviewStep
-	if err := s.db.First(&st, stepID).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return Job{}, ErrNotFound
-		}
+	st, err := s.findStep(stepID)
+	if err != nil {
 		return Job{}, err
 	}
 	// Update by column name so that false is written, not skipped as a zero value.
@@ -273,4 +282,22 @@ func (s *Service) AddStep(jobID uint, in StepInput) (Job, error) {
 		return Job{}, err
 	}
 	return s.load(jobID)
+}
+
+// UpdateStep changes a step's name and details. Whether it is done and where it
+// sits in the order are left alone. It returns the step's job.
+func (s *Service) UpdateStep(stepID uint, in StepInput) (Job, error) {
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return Job{}, ErrStepNameRequired
+	}
+	st, err := s.findStep(stepID)
+	if err != nil {
+		return Job{}, err
+	}
+	// A map writes every listed column, including an emptied details field.
+	if err := s.db.Model(&st).Updates(map[string]any{"name": name, "details": strings.TrimSpace(in.Details)}).Error; err != nil {
+		return Job{}, err
+	}
+	return s.load(st.JobID)
 }

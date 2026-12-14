@@ -411,3 +411,64 @@ func TestAddStepUnknownJob(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestUpdateStepChangesNameAndDetails(t *testing.T) {
+	s := newService(t)
+	j := newJobWithSteps(t, s, "Intro", "Onsite")
+	got, err := s.UpdateStep(j.InterviewSteps[1].ID, StepInput{Name: "  Virtual onsite ", Details: " 4 hours "})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := got.InterviewSteps[1]
+	if st.Name != "Virtual onsite" || st.Details != "4 hours" {
+		t.Fatalf("step %+v", st)
+	}
+	if got.InterviewSteps[0].Name != "Intro" {
+		t.Fatalf("another step changed: %+v", got.InterviewSteps)
+	}
+}
+
+func TestUpdateStepKeepsDoneAndPosition(t *testing.T) {
+	s := newService(t)
+	j := newJobWithSteps(t, s, "A", "B", "C")
+	id := j.InterviewSteps[1].ID
+	if _, err := s.SetStepDone(id, true); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.UpdateStep(id, StepInput{Name: "B2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := got.InterviewSteps[1]
+	if st.ID != id || st.Name != "B2" || !st.Done || st.Position != 1 {
+		t.Fatalf("step %+v", st)
+	}
+}
+
+func TestUpdateStepCanClearDetails(t *testing.T) {
+	s := newService(t)
+	j, _ := s.Create(CreateInput{Title: "Dev", Employer: "Acme", InterviewSteps: []StepInput{{Name: "A", Details: "old"}}})
+	got, err := s.UpdateStep(j.InterviewSteps[0].ID, StepInput{Name: "A"})
+	if err != nil || got.InterviewSteps[0].Details != "" {
+		t.Fatalf("got %+v, %v", got.InterviewSteps, err)
+	}
+}
+
+func TestUpdateStepRejectsBlankName(t *testing.T) {
+	s := newService(t)
+	j := newJobWithSteps(t, s, "Intro")
+	if _, err := s.UpdateStep(j.InterviewSteps[0].ID, StepInput{Name: "  ", Details: "x"}); err != ErrStepNameRequired {
+		t.Fatalf("got %v", err)
+	}
+	list, _ := s.List("")
+	if list[0].InterviewSteps[0].Name != "Intro" || list[0].InterviewSteps[0].Details != "" {
+		t.Fatalf("a rejected edit was saved: %+v", list[0].InterviewSteps[0])
+	}
+}
+
+func TestUpdateStepUnknownStep(t *testing.T) {
+	s := newService(t)
+	if _, err := s.UpdateStep(999, StepInput{Name: "x"}); err != ErrNotFound {
+		t.Fatalf("got %v", err)
+	}
+}
