@@ -472,3 +472,66 @@ func TestUpdateStepUnknownStep(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestDeleteStepRemovesItAndKeepsOrder(t *testing.T) {
+	s := newService(t)
+	j := newJobWithSteps(t, s, "A", "B", "C")
+	got, err := s.DeleteStep(j.InterviewSteps[1].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ID != j.ID || len(got.InterviewSteps) != 2 ||
+		got.InterviewSteps[0].Name != "A" || got.InterviewSteps[1].Name != "C" {
+		t.Fatalf("steps %+v", got.InterviewSteps)
+	}
+}
+
+func TestDeleteStepThenAddGoesLast(t *testing.T) {
+	s := newService(t)
+	j := newJobWithSteps(t, s, "A", "B", "C")
+	if _, err := s.DeleteStep(j.InterviewSteps[1].ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.AddStep(j.ID, StepInput{Name: "D"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := []string{}
+	for _, st := range got.InterviewSteps {
+		names = append(names, st.Name)
+	}
+	if fmt.Sprint(names) != "[A C D]" {
+		t.Fatalf("order = %v", names)
+	}
+}
+
+func TestDeleteLastStepLeavesNone(t *testing.T) {
+	s := newService(t)
+	j := newJobWithSteps(t, s, "Only")
+	got, err := s.DeleteStep(j.InterviewSteps[0].ID)
+	if err != nil || len(got.InterviewSteps) != 0 {
+		t.Fatalf("got %+v, %v", got.InterviewSteps, err)
+	}
+}
+
+func TestDeleteStepOnlyTouchesThatStep(t *testing.T) {
+	s := newService(t)
+	a := newJobWithSteps(t, s, "A1", "A2")
+	b := newJobWithSteps(t, s, "B1")
+	if _, err := s.DeleteStep(a.InterviewSteps[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := s.List("")
+	for _, j := range list {
+		if j.ID == b.ID && len(j.InterviewSteps) != 1 {
+			t.Fatalf("another job lost a step: %+v", j.InterviewSteps)
+		}
+	}
+}
+
+func TestDeleteStepUnknownStep(t *testing.T) {
+	s := newService(t)
+	if _, err := s.DeleteStep(999); err != ErrNotFound {
+		t.Fatalf("got %v", err)
+	}
+}

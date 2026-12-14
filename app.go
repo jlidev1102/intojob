@@ -72,6 +72,11 @@ func (a *App) UpdateInterviewStep(stepID uint, in job.StepInput) (job.Job, error
 	return a.jobs.UpdateStep(stepID, in)
 }
 
+// DeleteInterviewStep removes an interview step and returns its job.
+func (a *App) DeleteInterviewStep(stepID uint) (job.Job, error) {
+	return a.jobs.DeleteStep(stepID)
+}
+
 // ImportJobFromURL downloads the page at url and asks Claude to read the job
 // details from it. It only returns them for the form to pre-fill; nothing is
 // saved. Errors are user-readable and pass through unchanged.

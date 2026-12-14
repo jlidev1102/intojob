@@ -301,3 +301,17 @@ func (s *Service) UpdateStep(stepID uint, in StepInput) (Job, error) {
 	}
 	return s.load(st.JobID)
 }
+
+// DeleteStep removes one interview step and returns its job. The other steps
+// keep their order; the gap in positions is harmless because reads sort by
+// position and AddStep goes after the highest one.
+func (s *Service) DeleteStep(stepID uint) (Job, error) {
+	st, err := s.findStep(stepID)
+	if err != nil {
+		return Job{}, err
+	}
+	if err := s.db.Delete(&st).Error; err != nil {
+		return Job{}, err
+	}
+	return s.load(st.JobID)
+}
