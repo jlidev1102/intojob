@@ -54,7 +54,7 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 **Verification:**
 - [x] Bindings updated by hand in generated style (wails CLI not installed); re-run `wails generate module` when available
 - [x] FE checks pass
-- [ ] Manual (`make dev`): create a job with 3 steps, restart the app, the steps are still there in order; create one with none
+- [x] Manual (`make dev`): create a job with 3 steps, restart the app, the steps are still there in order; create one with none
 
 **Dependencies:** Task 1
 
@@ -67,9 +67,9 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 ---
 
 ### Checkpoint: Manual entry
-- [ ] `go test ./... && go vet ./...` pass; FE checks pass
-- [ ] A job with typed-in steps survives an app restart
-- [ ] Review with human before continuing
+- [x] `go test ./... && go vet ./...` pass; FE checks pass
+- [x] A job with typed-in steps survives an app restart
+- [x] Review with human before continuing
 
 ---
 
