@@ -353,7 +353,7 @@ func TestLiveInterviewProcess(t *testing.T) {
 		}
 		return b.String()
 	}())
-	for _, want := range []string{"recruiter", "pair", "hiring manager", "onsite", "coding", "systems design", "head of engineering", "pm"} {
+	for _, want := range []string{"recruiter", "pair", "hiring manager", "onsite", "coding", "systems design", "head of engineering", "product collaboration"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("steps lose the detail %q", want)
 		}
@@ -362,7 +362,9 @@ func TestLiveInterviewProcess(t *testing.T) {
 		if strings.EqualFold(strings.Trim(s.Details, ". "), strings.Trim(s.Name, ". ")) {
 			t.Errorf("details only repeat the name: %+v", s)
 		}
-		if strings.Contains(strings.ToLower(s.Name), "ai") && strings.Contains(strings.ToLower(s.Name), "review") {
+		low := strings.ToLower(s.Name)
+		if strings.Contains(low, "artificial intelligence") || strings.Contains(low, "ai tool") ||
+			strings.Contains(low, "ai-assisted") || strings.Contains(low, "use of ai") {
 			t.Errorf("the AI-tool disclosure is not an interview step: %q", s.Name)
 		}
 	}
@@ -377,5 +379,32 @@ func TestLiveInterviewProcess(t *testing.T) {
 	}
 	if len(got.Steps) != 0 {
 		t.Errorf("posting without a process section returned steps: %+v", got.Steps)
+	}
+}
+
+// A reply cut off by the token limit is incomplete, even if what arrived parses.
+// It must fail with a clear message instead of silently dropping fields, and
+// never as the generic "could not read" error.
+func TestTruncatedReplyHasItsOwnError(t *testing.T) {
+	for name, body := range map[string]string{
+		"parsable but cut off": `{"stop_reason":"max_tokens","content":[{"type":"tool_use","name":"record_job","input":{"title":"Dev"}}]}`,
+		"broken input":         `{"stop_reason":"max_tokens","content":[{"type":"tool_use","name":"record_job","input":{"skills":"nope"}}]}`,
+		"no tool call":         `{"stop_reason":"max_tokens","content":[{"type":"text","text":"Let me"}]}`,
+	} {
+		c, _, _ := fakeAPI(t, 200, body)
+		_, err := c.Job(context.Background(), "page")
+		if !errors.Is(err, ErrTruncated) {
+			t.Errorf("%s: got %v", name, err)
+		}
+		if errors.Is(err, ErrUnreadable) {
+			t.Errorf("%s: must not be the generic unreadable error", name)
+		}
+	}
+}
+
+func TestCompleteReplyIsNotTruncated(t *testing.T) {
+	c, _, _ := fakeAPI(t, 200, toolReply(`{"title":"Dev"}`)) // stop_reason: tool_use
+	if got, err := c.Job(context.Background(), "page"); err != nil || got.Title != "Dev" {
+		t.Fatalf("got %+v, %v", got, err)
 	}
 }

@@ -228,7 +228,7 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 
 **Verification:**
 - [x] Bindings regenerated; FE checks; Go checks
-- [ ] Manual (`make dev`, real key): import a posting with an interview section, edit, save, and the detail page shows the steps; import one without, and no steps appear
+- [x] Manual (`make dev`, real key): import a posting with an interview section, edit, save, and the detail page shows the steps; import one without, and no steps appear
 
 **Dependencies:** Tasks 2 and 7
 
@@ -242,8 +242,8 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 ---
 
 ### Checkpoint: Complete
-- [ ] All spec acceptance criteria (1-7) met
-- [ ] `go test ./... && go vet ./...`, `tsc --noEmit`, `npm run lint`, `npm run format:check` pass
-- [ ] Live import checked on at least one posting with and one without a process section
-- [ ] `git status` shows no secret
-- [ ] Ready for review
+- [x] All spec acceptance criteria (1-7) met
+- [x] `go test ./... && go vet ./...`, `tsc --noEmit`, `npm run lint` pass; `format:check` still flags 4 untouched shadcn files (alert-dialog, badge, dialog, textarea) that failed before this work
+- [x] Live import checked on at least one posting with and one without a process section
+- [x] `git status` shows no secret
+- [x] Ready for review

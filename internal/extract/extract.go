@@ -30,6 +30,11 @@ const (
 // ErrUnreadable means the API answered but gave nothing usable.
 var ErrUnreadable = errors.New("Claude could not read job details from this page")
 
+// ErrTruncated means Claude ran out of room before it finished, so what came
+// back is incomplete. Nothing is returned rather than a partial result that
+// would silently miss fields.
+var ErrTruncated = errors.New("this page has more detail than Claude could read in one go; please fill in the form by hand")
+
 // Extracted is what the model found. Anything the page did not state is empty.
 type Extracted struct {
 	Employer string           `json:"employer"`
@@ -195,7 +200,8 @@ func statusError(status int, body []byte) error {
 
 func parse(body []byte) (Extracted, error) {
 	var reply struct {
-		Content []struct {
+		StopReason string `json:"stop_reason"`
+		Content    []struct {
 			Type  string          `json:"type"`
 			Name  string          `json:"name"`
 			Input json.RawMessage `json:"input"`
@@ -203,6 +209,9 @@ func parse(body []byte) (Extracted, error) {
 	}
 	if err := json.Unmarshal(body, &reply); err != nil {
 		return Extracted{}, ErrUnreadable
+	}
+	if reply.StopReason == "max_tokens" {
+		return Extracted{}, ErrTruncated
 	}
 	for _, block := range reply.Content {
 		if block.Type != "tool_use" || block.Name != toolName {

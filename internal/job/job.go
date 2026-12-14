@@ -3,6 +3,7 @@ package job
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -91,7 +92,7 @@ var (
 	ErrNotFound         = errors.New("job not found")
 
 	ErrStepNameRequired = errors.New("step name is required")
-	ErrTooManySteps     = errors.New("a job can have at most 10 interview steps")
+	ErrTooManySteps     = fmt.Errorf("a job can have at most %d interview steps", MaxSteps)
 )
 
 // Service holds the job operations.
