@@ -334,3 +334,80 @@ func TestSetStepDoneUnknownStep(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+func TestAddStepAppendsAtTheEnd(t *testing.T) {
+	s := newService(t)
+	j := newJobWithSteps(t, s, "Intro", "Onsite")
+	got, err := s.AddStep(j.ID, StepInput{Name: "  Offer call ", Details: " with the CEO "})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.InterviewSteps) != 3 {
+		t.Fatalf("steps %+v", got.InterviewSteps)
+	}
+	last := got.InterviewSteps[2]
+	if last.Name != "Offer call" || last.Details != "with the CEO" || last.Done || last.Position != 2 {
+		t.Fatalf("new step %+v", last)
+	}
+	if got.InterviewSteps[0].Name != "Intro" || got.InterviewSteps[1].Name != "Onsite" {
+		t.Fatalf("existing steps moved: %+v", got.InterviewSteps)
+	}
+}
+
+func TestAddStepToJobWithoutSteps(t *testing.T) {
+	s := newService(t)
+	j := newJobWithSteps(t, s)
+	got, err := s.AddStep(j.ID, StepInput{Name: "Phone screen"})
+	if err != nil || len(got.InterviewSteps) != 1 || got.InterviewSteps[0].Position != 0 {
+		t.Fatalf("got %+v, %v", got.InterviewSteps, err)
+	}
+}
+
+func TestAddStepAfterGapGoesLast(t *testing.T) {
+	s := newService(t)
+	j := newJobWithSteps(t, s, "A", "B", "C")
+	// Simulate a deleted middle step: positions 0 and 2 remain.
+	s.db.Exec("DELETE FROM interview_steps WHERE name = 'B' AND job_id = ?", j.ID)
+	got, err := s.AddStep(j.ID, StepInput{Name: "D"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := []string{}
+	for _, st := range got.InterviewSteps {
+		names = append(names, st.Name)
+	}
+	if fmt.Sprint(names) != "[A C D]" {
+		t.Fatalf("order = %v", names)
+	}
+}
+
+func TestAddStepRejectsBlankName(t *testing.T) {
+	s := newService(t)
+	j := newJobWithSteps(t, s, "Intro")
+	if _, err := s.AddStep(j.ID, StepInput{Name: "   ", Details: "x"}); err != ErrStepNameRequired {
+		t.Fatalf("got %v", err)
+	}
+	list, _ := s.List("")
+	if len(list[0].InterviewSteps) != 1 {
+		t.Fatal("a rejected step was saved")
+	}
+}
+
+func TestAddStepRefusesAnEleventhStep(t *testing.T) {
+	s := newService(t)
+	names := []string{}
+	for i := 0; i < MaxSteps; i++ {
+		names = append(names, fmt.Sprintf("s%d", i))
+	}
+	j := newJobWithSteps(t, s, names...)
+	if _, err := s.AddStep(j.ID, StepInput{Name: "one too many"}); err != ErrTooManySteps {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestAddStepUnknownJob(t *testing.T) {
+	s := newService(t)
+	if _, err := s.AddStep(999, StepInput{Name: "x"}); err != ErrNotFound {
+		t.Fatalf("got %v", err)
+	}
+}

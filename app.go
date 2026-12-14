@@ -62,6 +62,11 @@ func (a *App) SetInterviewStepDone(stepID uint, done bool) (job.Job, error) {
 	return a.jobs.SetStepDone(stepID, done)
 }
 
+// AddInterviewStep appends an interview step to a job and returns the job.
+func (a *App) AddInterviewStep(jobID uint, in job.StepInput) (job.Job, error) {
+	return a.jobs.AddStep(jobID, in)
+}
+
 // ImportJobFromURL downloads the page at url and asks Claude to read the job
 // details from it. It only returns them for the form to pre-fill; nothing is
 // saved. Errors are user-readable and pass through unchanged.

@@ -89,6 +89,9 @@ var (
 	ErrEmployerRequired = errors.New("employer name is required")
 	ErrInvalidYears     = errors.New("years of experience must be between 0 and 60")
 	ErrNotFound         = errors.New("job not found")
+
+	ErrStepNameRequired = errors.New("step name is required")
+	ErrTooManySteps     = errors.New("a job can have at most 10 interview steps")
 )
 
 // Service holds the job operations.
@@ -233,4 +236,41 @@ func (s *Service) SetStepDone(stepID uint, done bool) (Job, error) {
 		return Job{}, err
 	}
 	return s.load(st.JobID)
+}
+
+// AddStep appends a not-done interview step after the job's last one and
+// returns the updated job.
+func (s *Service) AddStep(jobID uint, in StepInput) (Job, error) {
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return Job{}, ErrStepNameRequired
+	}
+	err := s.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Select("id").First(&Job{}, jobID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrNotFound
+			}
+			return err
+		}
+		var count int64
+		var maxPos *int
+		if err := tx.Model(&InterviewStep{}).Where("job_id = ?", jobID).Count(&count).Error; err != nil {
+			return err
+		}
+		if count >= MaxSteps {
+			return ErrTooManySteps
+		}
+		if err := tx.Model(&InterviewStep{}).Where("job_id = ?", jobID).Select("MAX(position)").Scan(&maxPos).Error; err != nil {
+			return err
+		}
+		next := 0
+		if maxPos != nil {
+			next = *maxPos + 1
+		}
+		return tx.Create(&InterviewStep{JobID: jobID, Position: next, Name: name, Details: strings.TrimSpace(in.Details)}).Error
+	})
+	if err != nil {
+		return Job{}, err
+	}
+	return s.load(jobID)
 }
