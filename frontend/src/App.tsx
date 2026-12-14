@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Archive, Download, LoaderCircle, Plus, Search, X } from 'lucide-react'
 import {
+  AddInterviewStep,
   ArchiveJob,
   CreateJob,
   ImportJobFromURL,
@@ -359,9 +360,74 @@ function NewJobDialog({
   )
 }
 
+function AddStepForm({ jobId, onAdded }: { jobId: number; onAdded: (j: job.Job) => void }) {
+  const [open, setOpen] = useState(false)
+  const [name, setName] = useState('')
+  const [details, setDetails] = useState('')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  function close() {
+    setOpen(false)
+    setName('')
+    setDetails('')
+    setError('')
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    setSaving(true)
+    try {
+      onAdded(await AddInterviewStep(jobId, job.StepInput.createFrom({ name, details })))
+      close()
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!open) {
+    return (
+      <Button variant="outline" size="sm" className="mt-2 w-fit" onClick={() => setOpen(true)}>
+        <Plus /> Add step
+      </Button>
+    )
+  }
+  return (
+    <form className="mt-2 grid gap-2 rounded-md border p-3" onSubmit={submit}>
+      <Input
+        aria-label="New step name"
+        placeholder="Step name, e.g. Final interview"
+        value={name}
+        autoComplete="off"
+        autoFocus
+        onChange={(e) => setName(e.target.value)}
+      />
+      <Textarea
+        aria-label="New step details"
+        placeholder="Details (optional)"
+        value={details}
+        onChange={(e) => setDetails(e.target.value)}
+      />
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={saving}>
+          Add
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={close}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  )
+}
+
 function JobDetail({ job: j, onUpdated }: { job: job.Job; onUpdated: (j: job.Job) => void }) {
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState('')
+  const steps = j.interviewSteps ?? []
 
   async function archive() {
     try {
@@ -422,43 +488,45 @@ function JobDetail({ job: j, onUpdated }: { job: job.Job; onUpdated: (j: job.Job
           </ul>
         </section>
       )}
-      {j.interviewSteps?.length > 0 && (
-        <section className="mt-6">
-          <h2 className="mb-2 text-sm font-medium">
-            Interview steps{' '}
+      <section className="mt-6">
+        <h2 className="mb-2 text-sm font-medium">
+          Interview steps
+          {steps.length > 0 && (
             <span className="font-normal text-muted-foreground">
-              · {j.interviewSteps.filter((st) => st.done).length} of {j.interviewSteps.length} done
+              {' '}
+              · {steps.filter((st) => st.done).length} of {steps.length} done
             </span>
-          </h2>
-          <ol className="grid gap-2">
-            {j.interviewSteps.map((st, i) => (
-              <li key={st.id} className="flex items-start gap-3 rounded-md border p-3">
-                <Checkbox
-                  className="mt-0.5"
-                  aria-label={`Mark step ${i + 1} done`}
-                  checked={st.done}
-                  onCheckedChange={(checked) => void setStepDone(st.id, checked)}
-                />
-                <div className="min-w-0">
-                  <p
-                    className={cn(
-                      'text-sm font-medium',
-                      st.done && 'text-muted-foreground line-through',
-                    )}
-                  >
-                    {i + 1}. {st.name}
-                  </p>
-                  {st.details && (
-                    <p className="mt-1 text-sm whitespace-pre-wrap text-muted-foreground">
-                      {st.details}
-                    </p>
+          )}
+        </h2>
+        <ol className="grid gap-2">
+          {steps.map((st, i) => (
+            <li key={st.id} className="flex items-start gap-3 rounded-md border p-3">
+              <Checkbox
+                className="mt-0.5"
+                aria-label={`Mark step ${i + 1} done`}
+                checked={st.done}
+                onCheckedChange={(checked) => void setStepDone(st.id, checked)}
+              />
+              <div className="min-w-0">
+                <p
+                  className={cn(
+                    'text-sm font-medium',
+                    st.done && 'text-muted-foreground line-through',
                   )}
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
+                >
+                  {i + 1}. {st.name}
+                </p>
+                {st.details && (
+                  <p className="mt-1 text-sm whitespace-pre-wrap text-muted-foreground">
+                    {st.details}
+                  </p>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+        {steps.length < MAX_STEPS && <AddStepForm jobId={j.id} onAdded={onUpdated} />}
+      </section>
       <section className="mt-6 text-sm whitespace-pre-wrap">
         {j.description || <span className="text-muted-foreground">No description.</span>}
       </section>

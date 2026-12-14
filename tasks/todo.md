@@ -107,13 +107,13 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 **Description:** The detail page has an "Add step" control (name and optional details). The new step is appended at the end.
 
 **Acceptance criteria:**
-- [ ] `Service.AddStep(jobID, StepInput)` appends at `max(position)+1`, not done; blank name returns a readable error; unknown job returns `ErrNotFound`; refuses an 11th step with a readable error
-- [ ] `App.AddInterviewStep` is bound
-- [ ] The detail page adds a step, shows it last, and shows errors inline
+- [x] `Service.AddStep(jobID, StepInput)` appends at `max(position)+1`, not done; blank name returns a readable error; unknown job returns `ErrNotFound`; refuses an 11th step with a readable error
+- [x] `App.AddInterviewStep` is bound
+- [x] The detail page adds a step, shows it last, and shows errors inline
 
 **Verification:**
-- [ ] `go test ./internal/job/... -run AddStep -v`
-- [ ] Go checks, bindings regenerated, FE checks pass
+- [x] `go test ./internal/job/... -run AddStep -v`
+- [x] Go checks, bindings regenerated, FE checks pass
 - [ ] Manual: add to a job with 0 steps and to one with 3; order and persistence are right
 
 **Dependencies:** Task 2

@@ -3,6 +3,8 @@
 import {job} from '../models';
 import {extract} from '../models';
 
+export function AddInterviewStep(arg1:number,arg2:job.StepInput):Promise<job.Job>;
+
 export function ArchiveJob(arg1:number):Promise<job.Job>;
 
 export function CreateJob(arg1:job.CreateInput):Promise<job.Job>;
