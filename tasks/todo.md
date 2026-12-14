@@ -19,15 +19,15 @@ Bindings: wails generate module   # after changing bound methods or types; commi
 **Description:** Add the `InterviewStep` table and let `Create` save a job's steps in order, in one transaction. `List` and `Archive` return steps ordered by position. Wire the migration in `app.go`.
 
 **Acceptance criteria:**
-- [ ] `InterviewStep{Position, Name, Details, Done}` and `StepInput{Name, Details}` exist; `CreateInput.InterviewSteps` and `Job.InterviewSteps` (JSON `interviewSteps`)
-- [ ] Names and details are trimmed; blank names dropped; order kept; positions assigned 0..n-1; extras beyond 10 dropped; same names allowed
-- [ ] `Create`, `List`, `Archive` return steps ordered by position
-- [ ] A failed step insert rolls back the job
-- [ ] A job created before this change (no steps) still lists, with an empty list
+- [x] `InterviewStep{Position, Name, Details, Done}` and `StepInput{Name, Details}` exist; `CreateInput.InterviewSteps` and `Job.InterviewSteps` (JSON `interviewSteps`)
+- [x] Names and details are trimmed; blank names dropped; order kept; positions assigned 0..n-1; extras beyond 10 dropped; same names allowed
+- [x] `Create`, `List`, `Archive` return steps ordered by position
+- [x] A failed step insert rolls back the job
+- [x] A job created before this change (no steps) still lists, with an empty list
 
 **Verification:**
-- [ ] `go test ./internal/job/... -v`
-- [ ] Go: `go test ./... && go vet ./...`
+- [x] `go test ./internal/job/... -v`
+- [x] Go: `go test ./... && go vet ./...`
 
 **Dependencies:** None
 

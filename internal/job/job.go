@@ -30,6 +30,25 @@ type Job struct {
 	// the years required for that skill; a general "N years of ..." requirement
 	// is stored as its own skill.
 	Skills []JobSkill `json:"skills" gorm:"constraint:OnDelete:CASCADE"`
+
+	// InterviewSteps are the stages of the interview, in order.
+	InterviewSteps []InterviewStep `json:"interviewSteps" gorm:"constraint:OnDelete:CASCADE"`
+}
+
+// InterviewStep is one stage of a job's interview process.
+type InterviewStep struct {
+	ID       uint   `json:"id" gorm:"primaryKey"`
+	JobID    uint   `json:"-" gorm:"not null;index"`
+	Position int    `json:"position" gorm:"not null"`
+	Name     string `json:"name" gorm:"not null"`
+	Details  string `json:"details"`
+	Done     bool   `json:"done" gorm:"not null;default:false"`
+}
+
+// StepInput is an interview step the user supplies.
+type StepInput struct {
+	Name    string `json:"name"`
+	Details string `json:"details"`
 }
 
 // JobSkill is one requirement of a job.
@@ -49,7 +68,9 @@ type SkillInput struct {
 const (
 	// MaxSkills is the most skills kept per job; extras are dropped.
 	MaxSkills = 30
-	maxYears  = 60
+	// MaxSteps is the most interview steps kept per job; extras are dropped.
+	MaxSteps = 10
+	maxYears = 60
 )
 
 // CreateInput is the data the user supplies when creating a job.
@@ -59,6 +80,8 @@ type CreateInput struct {
 	Description string       `json:"description"`
 	Salary      string       `json:"salary"`
 	Skills      []SkillInput `json:"skills"`
+
+	InterviewSteps []StepInput `json:"interviewSteps"`
 }
 
 var (
@@ -93,6 +116,7 @@ func (s *Service) Create(in CreateInput) (Job, error) {
 		return Job{}, err
 	}
 	j.Skills = skills
+	j.InterviewSteps = cleanSteps(in.InterviewSteps)
 	// GORM saves the job and its skills in one transaction.
 	if err := s.db.Create(&j).Error; err != nil {
 		return Job{}, err
@@ -123,16 +147,37 @@ func cleanSkills(in []SkillInput) ([]JobSkill, error) {
 	return out, nil
 }
 
-// withSkills loads each job's skills in insertion order.
-func withSkills(db *gorm.DB) *gorm.DB {
-	return db.Preload("Skills", func(db *gorm.DB) *gorm.DB { return db.Order("id") })
+// cleanSteps trims text, drops steps with a blank name, keeps the given order
+// (duplicate names are allowed: two rounds can share one), keeps at most
+// MaxSteps, and numbers the positions from 0.
+func cleanSteps(in []StepInput) []InterviewStep {
+	out := []InterviewStep{}
+	for _, st := range in {
+		name := strings.TrimSpace(st.Name)
+		if name == "" {
+			continue
+		}
+		if len(out) >= MaxSteps {
+			break
+		}
+		out = append(out, InterviewStep{Position: len(out), Name: name, Details: strings.TrimSpace(st.Details)})
+	}
+	return out
+}
+
+// withChildren loads each job's skills in insertion order and its interview
+// steps in position order.
+func withChildren(db *gorm.DB) *gorm.DB {
+	return db.
+		Preload("Skills", func(db *gorm.DB) *gorm.DB { return db.Order("id") }).
+		Preload("InterviewSteps", func(db *gorm.DB) *gorm.DB { return db.Order("position, id") })
 }
 
 // List returns jobs whose employer name contains query (case-insensitive),
 // newest first. An empty query returns everything.
 func (s *Service) List(query string) ([]Job, error) {
 	jobs := []Job{}
-	q := withSkills(s.db).Order("created_at DESC, id DESC")
+	q := withChildren(s.db).Order("created_at DESC, id DESC")
 	if query = strings.TrimSpace(query); query != "" {
 		esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(strings.ToLower(query))
 		q = q.Where(`LOWER(employer) LIKE ? ESCAPE '\'`, "%"+esc+"%")
@@ -146,7 +191,7 @@ func (s *Service) List(query string) ([]Job, error) {
 // Archive marks a job inactive. Archiving an inactive job is a no-op.
 func (s *Service) Archive(id uint) (Job, error) {
 	var j Job
-	if err := withSkills(s.db).First(&j, id).Error; err != nil {
+	if err := withChildren(s.db).First(&j, id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return Job{}, ErrNotFound
 		}

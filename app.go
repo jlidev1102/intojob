@@ -40,7 +40,7 @@ func (a *App) startup(ctx context.Context) {
 	if err != nil {
 		panic(err)
 	}
-	a.db, err = database.Open(path, &job.Job{}, &job.JobSkill{})
+	a.db, err = database.Open(path, &job.Job{}, &job.JobSkill{}, &job.InterviewStep{})
 	if err != nil {
 		panic(err)
 	}

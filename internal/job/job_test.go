@@ -12,7 +12,7 @@ import (
 
 func newService(t *testing.T) *Service {
 	t.Helper()
-	db, err := database.Open(filepath.Join(t.TempDir(), "t.db"), &Job{}, &JobSkill{})
+	db, err := database.Open(filepath.Join(t.TempDir(), "t.db"), &Job{}, &JobSkill{}, &InterviewStep{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,6 +164,102 @@ func TestJobWithoutSkillsLists(t *testing.T) {
 	s.db.Exec("INSERT INTO jobs (title, employer, status) VALUES ('Old', 'Legacy', 'active')")
 	list, err := s.List("")
 	if err != nil || len(list) != 1 || len(list[0].Skills) != 0 || list[0].Salary != "" {
+		t.Fatalf("got %+v, %v", list, err)
+	}
+}
+
+func TestCreateStoresInterviewStepsInOrder(t *testing.T) {
+	s := newService(t)
+	j, err := s.Create(CreateInput{
+		Title: "Dev", Employer: "Acme",
+		InterviewSteps: []StepInput{
+			{Name: " Recruiter intro ", Details: "  30 min call "},
+			{Name: "Onsite"},
+			{Name: "Offer", Details: "With the CEO"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(j.InterviewSteps) != 3 {
+		t.Fatalf("want 3 steps, got %+v", j.InterviewSteps)
+	}
+	want := []InterviewStep{
+		{Position: 0, Name: "Recruiter intro", Details: "30 min call"},
+		{Position: 1, Name: "Onsite"},
+		{Position: 2, Name: "Offer", Details: "With the CEO"},
+	}
+	for i, w := range want {
+		g := j.InterviewSteps[i]
+		if g.Position != w.Position || g.Name != w.Name || g.Details != w.Details || g.Done {
+			t.Errorf("step %d = %+v, want %+v (not done)", i, g, w)
+		}
+	}
+}
+
+func TestInterviewStepsAreCleaned(t *testing.T) {
+	s := newService(t)
+	in := []StepInput{{Name: "  ", Details: "orphan"}, {Name: "Round"}, {Name: "round"}}
+	for i := 0; i < 20; i++ {
+		in = append(in, StepInput{Name: fmt.Sprintf("step-%d", i)})
+	}
+	j, err := s.Create(CreateInput{Title: "Dev", Employer: "Acme", InterviewSteps: in})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(j.InterviewSteps) != MaxSteps {
+		t.Fatalf("want %d steps, got %d", MaxSteps, len(j.InterviewSteps))
+	}
+	// Blank dropped; two rounds with the same name are both kept; positions are contiguous.
+	if j.InterviewSteps[0].Name != "Round" || j.InterviewSteps[1].Name != "round" {
+		t.Fatalf("unexpected first steps %+v", j.InterviewSteps[:2])
+	}
+	for i, st := range j.InterviewSteps {
+		if st.Position != i {
+			t.Fatalf("step %d has position %d", i, st.Position)
+		}
+	}
+}
+
+func TestReadPathsReturnStepsOrderedByPosition(t *testing.T) {
+	s := newService(t)
+	j, _ := s.Create(CreateInput{Title: "Dev", Employer: "Acme", InterviewSteps: []StepInput{{Name: "A"}, {Name: "B"}}})
+	// Swap positions so insertion order and position order disagree.
+	s.db.Exec("UPDATE interview_steps SET position = 1 WHERE name = 'A' AND job_id = ?", j.ID)
+	s.db.Exec("UPDATE interview_steps SET position = 0 WHERE name = 'B' AND job_id = ?", j.ID)
+	list, _ := s.List("")
+	if len(list) != 1 || len(list[0].InterviewSteps) != 2 || list[0].InterviewSteps[0].Name != "B" {
+		t.Fatalf("list: %+v", list)
+	}
+	got, err := s.Archive(j.ID)
+	if err != nil || len(got.InterviewSteps) != 2 || got.InterviewSteps[0].Name != "B" {
+		t.Fatalf("archive: %+v, %v", got, err)
+	}
+}
+
+func TestFailedStepInsertRollsBackJob(t *testing.T) {
+	s := newService(t)
+	boom := errors.New("boom")
+	s.db.Callback().Create().Before("gorm:create").Register("fail-steps", func(tx *gorm.DB) {
+		if tx.Statement.Table == "interview_steps" {
+			tx.AddError(boom)
+		}
+	})
+	if _, err := s.Create(CreateInput{Title: "Dev", Employer: "Acme", InterviewSteps: []StepInput{{Name: "Intro"}}}); err == nil {
+		t.Fatal("expected error")
+	}
+	var n int64
+	s.db.Model(&Job{}).Count(&n)
+	if n != 0 {
+		t.Fatalf("job was not rolled back, %d rows", n)
+	}
+}
+
+func TestJobWithoutStepsLists(t *testing.T) {
+	s := newService(t)
+	s.db.Exec("INSERT INTO jobs (title, employer, status) VALUES ('Old', 'Legacy', 'active')")
+	list, err := s.List("")
+	if err != nil || len(list) != 1 || len(list[0].InterviewSteps) != 0 {
 		t.Fatalf("got %+v, %v", list, err)
 	}
 }

@@ -37,7 +37,7 @@ Task 7 has no dependency and can run in parallel with anything. Tasks 3-6 each n
 
 ### Phase 1: Manual entry
 
-- [ ] Task 1: Job stores interview steps (M)
+- [x] Task 1: Job stores interview steps (M)
 - [ ] Task 2: Enter steps in the form and see them on the detail page (M)
 
 ### Checkpoint: Manual entry
@@ -53,7 +53,7 @@ Task 7 has no dependency and can run in parallel with anything. Tasks 3-6 each n
 
 ### Phase 3: Import
 
-- [ ] Task 7: Extract interview steps from a posting (M)
+- [x] Task 7: Extract interview steps from a posting (M)
 - [ ] Task 8: Import pre-fills steps, and docs updated (S)
 
 ### Checkpoint: Complete
